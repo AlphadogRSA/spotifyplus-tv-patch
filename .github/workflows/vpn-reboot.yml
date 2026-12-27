@@ -22,7 +22,7 @@ jobs:
           gh release download vpn-v1.3.2.0 -R "$GITHUB_REPOSITORY" -p SpotifyPlus-VPN-TV.apk -p SHA256SUMS.txt
           sha256sum --check SHA256SUMS.txt
           sudo chown "$USER" /dev/kvm
-          export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
           sdkmanager "system-images;android-30;google_apis;x86_64" "emulator" >/dev/null
           echo no | avdmanager create avd -n test -k 'system-images;android-30;google_apis;x86_64'
           emulator -avd test -skin 1280x720 -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > /tmp/emu.log 2>&1 &
