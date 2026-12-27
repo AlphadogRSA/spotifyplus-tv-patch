@@ -1,0 +1,70 @@
+name: VPN reboot smoke test
+on:
+  push:
+    paths: ['.github/workflows/vpn-reboot.yml']
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  reboot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          gh release download vpn-v1.3.2.0 -R "$GITHUB_REPOSITORY" -p SpotifyPlus-VPN-TV.apk -p SHA256SUMS.txt
+          sha256sum --check SHA256SUMS.txt
+          sudo chown "$USER" /dev/kvm
+          export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
+          sdkmanager "system-images;android-30;google_apis;x86_64" "emulator" >/dev/null
+          echo no | avdmanager create avd -n test -k 'system-images;android-30;google_apis;x86_64'
+          emulator -avd test -skin 1280x720 -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > /tmp/emu.log 2>&1 &
+          trap 'adb logcat -b crash -d | tail -40; tail -10 /tmp/emu.log' ERR
+          function ready(){
+            adb wait-for-device
+            until [[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" == 1 ]]; do sleep 3; done
+            adb shell input keyevent 82
+            sleep 6
+          }
+          ready
+          adb shell getprop ro.product.cpu.abilist
+          adb shell wm density 200
+          adb install -t SpotifyPlus-VPN-TV.apk
+          app=za.co.alphadogrsa.spotifyvpn
+          adb shell am start -W -n "$app/.Home"
+          sleep 4
+          function tap(){
+            adb shell uiautomator dump /sdcard/ui.xml
+            adb exec-out cat /sdcard/ui.xml >/tmp/ui.xml
+            python3 - "$1" <<'PY'
+          import re,sys,subprocess,xml.etree.ElementTree as E
+          nodes=list(E.parse('/tmp/ui.xml').iter('node'))
+          print([n.get('text') for n in nodes if n.get('text')])
+          n=next(n for n in nodes if n.get('text','').lower().startswith(sys.argv[1]))
+          x,y,X,Y=map(int,re.findall(r'\d+',n.get('bounds')))
+          subprocess.check_call(['adb','shell','input','tap',str((x+X)//2),str((y+Y)//2)])
+          PY
+            sleep 2
+          }
+          tap "enable ad blocker"
+          tap "continue"
+          tap "ok"
+          function check(){
+            adb shell dumpsys activity services "$app" | grep -E 'ServiceRecord.*\.Filter|isForeground=true'
+            adb shell dumpsys connectivity | grep '10.111.0.2' | head -c 800
+            adb shell dumpsys connectivity | grep -q '10.111.0.2'
+          }
+          check
+          adb reboot
+          sleep 6
+          ready
+          sleep 14
+          check
+          echo "VPN route verified before and after reboot"
