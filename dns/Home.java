@@ -84,9 +84,11 @@ public class Home extends Activity {
     public void onPause(){timer.removeCallbacks(tick);super.onPause();}
     void refresh(){
         boolean wanted=Boot.enabled(this);
-        status.setText(!wanted?"Ad blocker off    /    Auto-start off":
+        String message=(!wanted?"Ad blocker off    /    Auto-start off":
             (Filter.running?Filter.state:"Filtering paused • Select Enable to retry")+"    /    Auto-start on");
-        enable.setText(wanted&&!Filter.running?"Retry ad blocker":"Enable ad blocker  •  Start on boot");
+        if(!message.contentEquals(status.getText()))status.setText(message);
+        String caption=(wanted&&!Filter.running?"Retry ad blocker":"Enable ad blocker  •  Start on boot");
+        if(!caption.contentEquals(enable.getText()))enable.setText(caption);
         enable.setVisibility(Filter.running&&wanted?View.GONE:View.VISIBLE);
         disable.setVisibility(wanted?View.VISIBLE:View.GONE);
     }
