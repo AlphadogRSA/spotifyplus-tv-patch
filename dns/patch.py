@@ -49,8 +49,6 @@ for action in ['BOOT_COMPLETED','MY_PACKAGE_REPLACED']:
 for existing in app.findall('receiver'):
     if existing.get(a+'name')==old+'.util.BootReceiver':
         app.remove(existing)
-for component in [home,service,receiver]:
-    component.set(a+'process',':dns')
 root.set("package",new)
 app.set(a+"name","com.spotify.tv.android.SpotifyTVApplication")
 player.set(a+"name","com.spotify.tv.android.SpotifyTVActivity")
