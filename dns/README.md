@@ -1,23 +1,7 @@
-# Spotify+ TV DNS 1.3.1.0 • Android TV preview
+# Spotify+ TV VPN 1.3.2.0 • Android TV preview
 
-Single APK for Android TV 9+ with 32-bit ARM support. Based on [Spotify+ TV 1.3.0.9](https://github.com/AlphadogRSA/spotifyplus-tv-patch/tree/v1.3.0.9). The AdGuard control from [Android TV Debloat](https://github.com/AlphadogRSA/android-tv-debloat) is built into the launch screen. Select Continue to Spotify+ for playback. Open Spotify+ DNS from the TV launcher again to manage filtering.
+Install SpotifyPlus-VPN-TV.apk on Android TV 9+ with 32-bit ARM support. Launch Spotify+ VPN, select **Enable ad blocker**, confirm, and approve Android's VPN prompt once. No PC, root or ADB needed. The foreground service restarts after Android sends BOOT_COMPLETED. **Turn off filtering and auto-start** disables both. Force-stop, revoked permission, OEM battery controls or another VPN can prevent startup. Reopen the app to check status.
 
-Installs alongside your original player with a separate sign-in. This preview uses a one-build key. Restore DNS before uninstalling or changing builds. Hush shell setup is disabled in this package. No physical TV testing yet. Sign-in and playback with a changed package ID are unverified.
+Uses a local VPN slot for standard system IPv4 UDP DNS requests only. Lookups go to AdGuard's public filtering service over HTTPS. Audio and video stay on the normal connection. No query log is kept. Apps with their own DNS, strict Private DNS, TCP DNS and in-stream ads may bypass filtering or fail. The service stops after sustained resolver errors on a validated connection to allow normal DNS. Disable filtering if connectivity breaks. This is not a privacy tunnel.
 
-## Enable the ad blocker
-
-Using an authorised ADB computer connected to just this TV, run
-
-```
-adb shell pm grant za.co.alphadogrsa.spotifydns android.permission.WRITE_SECURE_SETTINGS
-```
-
-This grants the entire app broad protected settings access. Choose Enable ad blocker and confirm. The app backs up the original settings on the TV. Check internet and playback. To remove the permission after setup run
-
-```
-adb shell pm revoke za.co.alphadogrsa.spotifydns android.permission.WRITE_SECURE_SETTINGS
-```
-
-Grant again to restore. Disable debugging after use. If connectivity fails, restore previous DNS. Android Private DNS sends system lookups to dns.adguard-dns.com. This affects the whole TV and cannot block all in-stream ads. Apps using their own DNS may bypass filtering. Spotify+ Settings also includes Mute detected ads.
-
-Unofficial project. [Source and licence notices](https://github.com/AlphadogRSA/spotifyplus-tv-patch/tree/v1.3.0.9).
+Separate package za.co.alphadogrsa.spotifyvpn, separate sign-in, single-build signing key. If you used the older ADB version, restore its DNS settings there first. Hush helper setup remains unavailable. Based on [Spotify+ TV 1.3.0.9 and its licences](https://github.com/AlphadogRSA/spotifyplus-tv-patch/tree/v1.3.0.9). Unofficial preview. Physical TV playback, login, filtering and reboot behaviour need device testing.

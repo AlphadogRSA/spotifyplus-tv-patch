@@ -15,6 +15,8 @@ gh release download v2.12.1 -R iBotPeaches/Apktool -p apktool_2.12.1.jar -O apkt
 java -jar apktool.jar d -s assets/player.apk -o decoded
 python3 patch.py
 java -jar apktool.jar b decoded -o base.apk
+javac -d tests/out Packet.java tests/Check.java
+java -ea -cp tests/out za.co.alphadogrsa.spotifyvpn.Check
 javac -encoding UTF-8 -source 8 -target 8 -classpath "$jar" -d classes *.java
 d8 --min-api 28 --lib "$jar" --output . $(find classes -name '*.class')
 python3 - <<'PY'
@@ -27,14 +29,19 @@ PY
 zipalign -f 4 base.apk aligned.apk
 export PASS=$(openssl rand -hex 24)
 keytool -genkeypair -keystore "$RUNNER_TEMP/key.p12" -storepass:env PASS -alias deck -keyalg RSA -keysize 3072 -validity 10000 -dname "CN=SpotifyPlus DNS TV"
-apk=../out/SpotifyPlus-DNS-TV.apk
+apk=../out/SpotifyPlus-VPN-TV.apk
 apksigner sign --ks "$RUNNER_TEMP/key.p12" --ks-pass env:PASS --out "$apk" aligned.apk
 apksigner verify --verbose "$apk"
 zipalign -c 4 "$apk"
 aapt dump badging "$apk" > final.txt
-grep "^package: name='za.co.alphadogrsa.spotifydns'.*versionName='1.3.1.0'" final.txt
-grep "leanback-launchable-activity: name='za.co.alphadogrsa.spotifydns.Home'" final.txt
-grep WRITE_SECURE_SETTINGS final.txt
+grep "^package: name='za.co.alphadogrsa.spotifyvpn'.*versionName='1.3.2.0'" final.txt
+grep "leanback-launchable-activity: name='za.co.alphadogrsa.spotifyvpn.Home'" final.txt
+if grep WRITE_SECURE_SETTINGS final.txt; then exit 1; fi
+grep RECEIVE_BOOT_COMPLETED final.txt
+aapt dump xmltree "$apk" AndroidManifest.xml > manifest.txt
+grep -F 'android.intent.action.BOOT_COMPLETED' manifest.txt
+grep -F 'android.permission.BIND_VPN_SERVICE' manifest.txt
+grep -F 'za.co.alphadogrsa.spotifyvpn.Filter' manifest.txt
 cp README.md ../out/Notes.md
 cd ../out
-sha256sum SpotifyPlus-DNS-TV.apk | tee SHA256SUMS.txt
+sha256sum SpotifyPlus-VPN-TV.apk | tee SHA256SUMS.txt
