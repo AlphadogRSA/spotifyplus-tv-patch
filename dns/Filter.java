@@ -41,7 +41,7 @@ public final class Filter extends VpnService {
             state="VPN active • Waiting for DNS";running=true;
             new Thread(()->pump(input),"DNS reader").start();
             return START_STICKY;
-        }catch(Exception failure){stopSelf();return START_NOT_STICKY;}
+        }catch(Exception failure){android.util.Log.e("DeckBoot","VPN unavailable",failure);stopSelf();return START_NOT_STICKY;}
     }
     private void pump(FileInputStream input){
         try{
@@ -105,7 +105,7 @@ public final class Filter extends VpnService {
             },30000);
         }
     }
-    @Override public void onRevoke(){Boot.save(this,false);stopSelf();}
+    @Override public void onRevoke(){android.util.Log.i("DeckBoot","revoked");stopSelf();}
     @Override public void onDestroy(){
         closed=true;running=false;main.removeCallbacksAndMessages(null);workers.shutdownNow();
         try{if(tun!=null)tun.close();}catch(IOException ignored){}
