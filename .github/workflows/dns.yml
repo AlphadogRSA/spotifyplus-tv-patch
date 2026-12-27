@@ -15,25 +15,25 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - if: hashFiles('dns/build.sh') != ''
+      - if: hashFiles('dns/Filter.java') != ''
         run: bash dns/build.sh
         env:
           GH_TOKEN: ${{ github.token }}
       - uses: actions/upload-artifact@v4
-        if: hashFiles('out/SpotifyPlus-DNS-TV.apk') != ''
+        if: hashFiles('out/SpotifyPlus-VPN-TV.apk') != ''
         with:
-          name: SpotifyPlus-DNS-TV
+          name: SpotifyPlus-VPN-TV
           path: out/
   release:
     needs: build
-    if: github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'Release Spotify+ TV DNS 1.3.1.0')
+    if: github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'Release Spotify+ TV DNS 1.3.2.0')
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: SpotifyPlus-DNS-TV
-      - run: gh release create --prerelease dns-v1.3.1.0 --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Spotify+ TV DNS 1.3.1.0" --notes-file Notes.md SpotifyPlus-DNS-TV.apk SHA256SUMS.txt
+          name: SpotifyPlus-VPN-TV
+      - run: gh release create --prerelease vpn-v1.3.2.0 --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Spotify+ TV DNS 1.3.2.0" --notes-file Notes.md SpotifyPlus-VPN-TV.apk SHA256SUMS.txt
         env:
           GH_TOKEN: ${{ github.token }}
