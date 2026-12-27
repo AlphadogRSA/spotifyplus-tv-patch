@@ -94,7 +94,12 @@ jobs:
           timeout 20 adb reboot
           sleep 6
           ready
-          sleep 14
+          for attempt in {1..18}; do
+            if adb shell dumpsys activity services "$app" | grep -q 'ServiceRecord.*\.Filter'; then break; fi
+            sleep 4
+          done
+          adb logcat -d | grep -E 'DeckBoot|spotifyvpn|VpnService' | tail -35 || true
+          adb shell appops get "$app" ACTIVATE_VPN || true
           check
           echo "VPN route verified before and after reboot"
   release:
