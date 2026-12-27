@@ -23,20 +23,23 @@ jobs:
           sha256sum --check SHA256SUMS.txt
           sudo chown "$USER" /dev/kvm
           export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
-          sdkmanager "system-images;android-30;google_apis;x86_64" "emulator" >/dev/null
-          echo no | avdmanager create avd -n test -k 'system-images;android-30;google_apis;x86_64'
-          emulator -avd test -skin 1280x720 -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > /tmp/emu.log 2>&1 &
-          trap 'adb logcat -b crash -d | tail -40; tail -10 /tmp/emu.log' ERR
+          timeout 180 sdkmanager "system-images;android-30;google_apis;x86_64" "emulator" >/dev/null
+          echo no | timeout 40 avdmanager create avd -n test -k 'system-images;android-30;google_apis;x86_64'
+          df -h /tmp
+          timeout 10 emulator -accel-check
+          emulator -avd test -skin 1280x720 -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader -no-metrics -memory 2048 > /tmp/emu.log 2>&1 &
+          trap 'tail -35 /tmp/emu.log; timeout 5 adb logcat -b crash -d | tail -40' EXIT
           function ready(){
-            adb wait-for-device
-            until [[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" == 1 ]]; do sleep 3; done
+            timeout 65 adb wait-for-device
+            limit=$((SECONDS + 105))
+            until [[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" == 1 ]]; do if ((SECONDS>limit)); then exit 1; fi; sleep 3; done
             adb shell input keyevent 82
             sleep 6
           }
           ready
           adb shell getprop ro.product.cpu.abilist
           adb shell wm density 200
-          adb install -t SpotifyPlus-VPN-TV.apk
+          timeout 35 adb install -t SpotifyPlus-VPN-TV.apk
           app=za.co.alphadogrsa.spotifyvpn
           adb shell am start -W -n "$app/.Home"
           sleep 4
@@ -62,7 +65,7 @@ jobs:
             adb shell dumpsys connectivity | grep -q '10.111.0.2'
           }
           check
-          adb reboot
+          timeout 20 adb reboot
           sleep 6
           ready
           sleep 14
