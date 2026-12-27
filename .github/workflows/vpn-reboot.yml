@@ -24,7 +24,12 @@ jobs:
           sudo chown "$USER" /dev/kvm
           export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
           timeout 180 sdkmanager "system-images;android-30;google_apis;x86_64" "emulator" >/dev/null
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
           echo no | timeout 40 avdmanager create avd -n test -k 'system-images;android-30;google_apis;x86_64'
+          find "$HOME" -name test.ini -print
+          export ANDROID_AVD_HOME="$(dirname "$(find "$HOME" -name test.ini -print -quit)")"
+          emulator -list-avds
           df -h /tmp
           timeout 10 emulator -accel-check
           emulator -avd test -skin 1280x720 -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader -no-metrics -memory 2048 > /tmp/emu.log 2>&1 &
