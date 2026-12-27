@@ -90,10 +90,17 @@ jobs:
             adb shell dumpsys connectivity | grep '10.111.0.2' | head -c 800
             adb shell dumpsys connectivity | grep -q '10.111.0.2'
           }
+          bootid=$(adb shell cat /proc/sys/kernel/random/boot_id)
           check
-          timeout 20 adb reboot
+          adb shell appops get "$app" ACTIVATE_VPN
+          # Android persists newly confirmed app operations asynchronously.
+          sleep 30
+          adb shell appops get "$app" ACTIVATE_VPN
+          timeout 30 adb shell svc power reboot || true
+          timeout 60 adb wait-for-disconnect || true
           sleep 6
           ready
+          test "$bootid" != "$(adb shell cat /proc/sys/kernel/random/boot_id)"
           for attempt in {1..18}; do
             if adb shell dumpsys activity services "$app" | grep -q 'ServiceRecord.*\.Filter'; then break; fi
             sleep 4
