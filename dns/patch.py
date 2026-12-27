@@ -49,6 +49,12 @@ for action in ['BOOT_COMPLETED','MY_PACKAGE_REPLACED']:
 for existing in app.findall('receiver'):
     if existing.get(a+'name')==old+'.util.BootReceiver':
         app.remove(existing)
+# Stop system media discovery from binding the inactive TV player's bridge at boot.
+for existing in app.findall('service'):
+    if existing.get(a+'name')==old+'.service.SpotifyMediaBrowseService':
+        existing.set(a+'exported','false')
+        existing.set(a+'enabled','false')
+        for intent in existing.findall('intent-filter'):existing.remove(intent)
 root.set("package",new)
 app.set(a+"name","com.spotify.tv.android.SpotifyTVApplication")
 player.set(a+"name","com.spotify.tv.android.SpotifyTVActivity")

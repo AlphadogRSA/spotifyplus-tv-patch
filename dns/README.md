@@ -7,3 +7,5 @@ Uses a local VPN slot for standard system IPv4 UDP DNS requests only. Lookups go
 Separate package za.co.alphadogrsa.spotifyvpn, separate sign-in, single-build signing key. If you used the older ADB version, restore its DNS settings there first. Hush helper setup remains unavailable. Based on [Spotify+ TV 1.3.0.9 and its licences](https://github.com/AlphadogRSA/spotifyplus-tv-patch/tree/v1.3.0.9). Unofficial preview. Physical TV playback, login, filtering and reboot behaviour need device testing.
 
 The original Spotify media boot receiver is disabled. Only the VPN is set to start automatically after approval.
+
+External Spotify media browsing is disabled to prevent background media discovery from starting the inactive player on boot. Use the player directly.
