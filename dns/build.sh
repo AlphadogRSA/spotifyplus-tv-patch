@@ -34,7 +34,7 @@ apksigner sign --ks "$RUNNER_TEMP/key.p12" --ks-pass env:PASS --out "$apk" align
 apksigner verify --verbose "$apk"
 zipalign -c 4 "$apk"
 aapt dump badging "$apk" > final.txt
-grep "^package: name='za.co.alphadogrsa.spotifyvpn'.*versionName='1.3.2.0'" final.txt
+grep "^package: name='za.co.alphadogrsa.spotifyvpn'.*versionName='1.3.2.1'" final.txt
 grep "leanback-launchable-activity: name='za.co.alphadogrsa.spotifyvpn.Home'" final.txt
 if grep WRITE_SECURE_SETTINGS final.txt; then exit 1; fi
 grep RECEIVE_BOOT_COMPLETED final.txt
@@ -42,6 +42,8 @@ aapt dump xmltree "$apk" AndroidManifest.xml > manifest.txt
 grep -F 'android.intent.action.BOOT_COMPLETED' manifest.txt
 grep -F 'android.permission.BIND_VPN_SERVICE' manifest.txt
 grep -F 'za.co.alphadogrsa.spotifyvpn.Filter' manifest.txt
+grep -F 'com.spotify.tv.android.SpotifyTVApplication' manifest.txt
+grep -F 'com.spotify.tv.android.SpotifyTVActivity' manifest.txt
 cp README.md ../out/Notes.md
 cd ../out
 sha256sum SpotifyPlus-VPN-TV.apk | tee SHA256SUMS.txt

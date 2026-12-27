@@ -1,4 +1,4 @@
-# Spotify+ TV VPN 1.3.2.0 • Android TV preview
+# Spotify+ TV VPN 1.3.2.1 • Android TV preview
 
 Install SpotifyPlus-VPN-TV.apk on Android TV 9+ with 32-bit ARM support. Launch Spotify+ VPN, select **Enable ad blocker**, confirm, and approve Android's VPN prompt once. No PC, root or ADB needed. The foreground service restarts after Android sends BOOT_COMPLETED. **Turn off filtering and auto-start** disables both. Force-stop, revoked permission, OEM battery controls or another VPN can prevent startup. Reopen the app to check status.
 

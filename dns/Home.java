@@ -47,7 +47,7 @@ public class Home extends Activity {
         ScrollView scroll=new ScrollView(this); scroll.setBackgroundColor(0xff0c171d);
         column=new LinearLayout(this); column.setOrientation(LinearLayout.VERTICAL);
         column.setPadding(dp(56),dp(28),dp(56),dp(34)); scroll.addView(column);
-        label("ALPHADOG RSA     /     TV     1.3.2.0",13,0xff71f4c4);
+        label("ALPHADOG RSA     /     TV     1.3.2.1",13,0xff71f4c4);
         label("Spotify+ TV",32,Color.WHITE).setTypeface(Typeface.DEFAULT_BOLD);
         launch=action("Continue to Spotify+",()->open(new Intent().setClassName(this,"com.spotify.tv.android.SpotifyTVActivity")));
         status=label("",16,0xffc3d7df);
