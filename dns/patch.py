@@ -44,6 +44,13 @@ receiver=ET.SubElement(app,'receiver',{a+'name':new+'.Boot',a+'exported':'false'
 events=ET.SubElement(receiver,'intent-filter')
 for action in ['BOOT_COMPLETED','MY_PACKAGE_REPLACED']:
     ET.SubElement(events,'action',{a+'name':'android.intent.action.'+action})
+# The player's legacy startup receiver binds its media bridge without a player.
+# Only the consent-gated DNS service should be started on a TV boot.
+for existing in app.findall('receiver'):
+    if existing.get(a+'name')==old+'.util.BootReceiver':
+        app.remove(existing)
+for component in [home,service,receiver]:
+    component.set(a+'process',':dns')
 root.set("package",new)
 app.set(a+"name","com.spotify.tv.android.SpotifyTVApplication")
 player.set(a+"name","com.spotify.tv.android.SpotifyTVActivity")
