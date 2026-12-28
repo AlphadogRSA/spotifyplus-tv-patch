@@ -21,6 +21,7 @@ final class Updater {
     final Button button;
     private Candidate candidate;
     private boolean busy;
+    private boolean restartOwnFilter;
     private static final class Candidate {
         final String tag, url, sha; final long size;
         Candidate(String t,String u,String s,long z){tag=t;url=u;sha=s;size=z;}
@@ -35,7 +36,12 @@ final class Updater {
         new Thread(()->{
             try{
                 PackageInfo installed=home.getPackageManager().getPackageInfo(home.getPackageName(),0);
-                JSONObject json=metadata();
+                JSONObject json;
+                try{json=metadata();}
+                catch(UnknownHostException e){
+                    suspendOwnFilterForRetry();
+                    json=metadata();
+                }
                 String tag=json.getString("tag_name");
                 if(!UpdatePolicy.validTag(tag)||json.optBoolean("draft",true)||json.optBoolean("prerelease",true))throw new IOException("Not a production release");
                 Candidate found=null;
@@ -59,6 +65,7 @@ final class Updater {
                     if(active()){if(next==null)home.requiredCheckPassed();else home.updateRequired(next.tag.substring(1));}
                 });
             }catch(Exception e){android.util.Log.w("SpotifyPlusUpdate","Update check failed: "+e.getClass().getSimpleName());home.runOnUiThread(()->{finish("Check for updates");if(active())home.updateProblem("Could not check for updates. Check your connection and retry.",false);});}
+            finally{restoreOwnFilter();}
         },"spotifyplus-update-check").start();
     }
     void download(){
@@ -75,7 +82,9 @@ final class Updater {
             try{
                 if(!target.isFile()||target.length()!=next.size||!next.sha.equals(digest(target))){
                     if(tmp.exists()&&!tmp.delete())throw new IOException("Temporary file unavailable");
-                    HttpsURLConnection c=connection(next.url,true);
+                    HttpsURLConnection c;
+                    try{c=connection(next.url,true);}
+                    catch(UnknownHostException e){suspendOwnFilterForRetry();c=connection(next.url,true);}
                     try(InputStream src=c.getInputStream();OutputStream dst=new FileOutputStream(tmp)){
                         byte[] buffer=new byte[32768];long total=0;int count;
                         while((count=src.read(buffer))!=-1){
@@ -104,7 +113,7 @@ final class Updater {
             }catch(Exception e){
                 tmp.delete();target.delete();
                 home.runOnUiThread(()->{finish("Install Spotify+ "+next.tag.substring(1)+" update");if(active())home.updateProblem("The update could not be verified. The installed app is unchanged. Retry or exit.",true);});
-            }
+            }finally{restoreOwnFilter();}
         },"spotifyplus-update-download").start();
     }
     private void verifyIdentity(File apk,Candidate next)throws Exception{
@@ -145,18 +154,37 @@ final class Updater {
         }
         throw new IOException("Too many redirects");
     }
+    private void suspendOwnFilterForRetry()throws IOException,InterruptedException{
+        if(!Filter.running||!Boot.enabled(home))throw new UnknownHostException("No usable update network");
+        restartOwnFilter=true;
+        Filter.stop(home);
+        long deadline=android.os.SystemClock.elapsedRealtime()+6000;
+        while(Boot.busy(home)&&android.os.SystemClock.elapsedRealtime()<deadline)Thread.sleep(200);
+        if(Boot.busy(home))throw new IOException("Local DNS transport still closing");
+        Thread.sleep(1000);
+        android.util.Log.i("SpotifyPlusUpdate","Retrying update network after local DNS recovery");
+    }
+    private void restoreOwnFilter(){
+        if(!restartOwnFilter)return;
+        restartOwnFilter=false;
+        if(Boot.enabled(home)&&!Filter.running)home.runOnUiThread(()->{if(Boot.enabled(home)&&!Filter.running)Boot.start(home);});
+    }
     // Update traffic must remain reachable even while local DNS is restarting.
     private HttpsURLConnection openUpdateConnection(URL url)throws IOException{
         ConnectivityManager cm=(ConnectivityManager)home.getSystemService(Context.CONNECTIVITY_SERVICE);
+        Network fallback=null;
         if(cm!=null){
             for(Network network:cm.getAllNetworks()){
                 NetworkCapabilities cap=cm.getNetworkCapabilities(network);
                 if(cap!=null&&cap.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
-                        &&cap.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
-                        &&cap.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED))
-                    return (HttpsURLConnection)network.openConnection(url);
+                        &&cap.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)){
+                    if(cap.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED))
+                        return (HttpsURLConnection)network.openConnection(url);
+                    if(fallback==null)fallback=network;
+                }
             }
         }
+        if(fallback!=null)return (HttpsURLConnection)fallback.openConnection(url);
         return (HttpsURLConnection)url.openConnection();
     }
     private static String digest(File f)throws Exception{

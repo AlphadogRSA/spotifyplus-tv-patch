@@ -18,6 +18,13 @@ class UpdateContract(unittest.TestCase):
         self.assertIn("NET_CAPABILITY_NOT_VPN",updater)
         self.assertIn("NET_CAPABILITY_VALIDATED",updater)
         self.assertIn("network.openConnection(url)",updater)
+    def test_dns_recovery_preserves_enablement(self):
+        updater=(ROOT/'Updater.java').read_text()
+        self.assertIn("if(!Filter.running||!Boot.enabled(home))",updater)
+        self.assertIn("Filter.stop(home)",updater)
+        self.assertIn("finally{restoreOwnFilter();}",updater)
+        self.assertIn("Boot.start(home)",updater)
+        self.assertNotIn("Boot.save(home,false)",updater)
     def test_update_installer_uses_private_uri(self):
         patch=(ROOT/'patch.py').read_text()
         self.assertIn("REQUEST_INSTALL_PACKAGES",patch)
