@@ -6,8 +6,10 @@
 
 **[Latest release: Spotify+ 1.3.2.2](https://github.com/AlphadogRSA/spotifyplus-tv-patch/releases/latest)** · Released 28 December 2026
 
-- [Android TV APK](https://github.com/AlphadogRSA/spotifyplus-tv-patch/releases/download/v1.3.2.2/SpotifyPlus-TV.apk)
-- [SHA-256 checksums](https://github.com/AlphadogRSA/spotifyplus-tv-patch/releases/download/v1.3.2.2/SHA256SUMS.txt)
+- [Android TV APK — permanent Latest download](https://github.com/AlphadogRSA/spotifyplus-tv-patch/releases/latest/download/SpotifyPlus-TV.apk)
+- [SHA-256 checksums for 1.3.2.2](https://github.com/AlphadogRSA/spotifyplus-tv-patch/releases/download/v1.3.2.2/SHA256SUMS.txt)
+
+The permanent download URL follows GitHub's Latest release; future production releases must retain the `SpotifyPlus-TV.apk` asset name. The public [release metadata endpoint](https://api.github.com/repos/AlphadogRSA/spotifyplus-tv-patch/releases/latest) reports the release tag and asset digest. The current APK does not include an in-app updater. A future updater requires a compatible package name and retained signing key; existing installations cannot be silently migrated.
 
 ### What's new in 1.3.2.2
 
