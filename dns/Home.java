@@ -18,6 +18,8 @@ public class Home extends Activity {
     TextView status;
     Button launch;
     Button enable, disable;
+    boolean requesting;
+    long startDeadline;
     final android.os.Handler timer=new android.os.Handler(android.os.Looper.getMainLooper());
     final Runnable tick=new Runnable(){public void run(){refresh();timer.postDelayed(this,1000);}};
     int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
@@ -40,57 +42,98 @@ public class Home extends Activity {
         d.setColor(f?0xff71f4c4:0xff203239); b.setBackground(d);
         b.setTextColor(f?0xff07201b:0xfff3faf8);
     }
-    @Override protected void onNewIntent(Intent i){super.onNewIntent(i);refresh();launch.requestFocus();}
+    @Override protected void onNewIntent(Intent i){
+        super.onNewIntent(i);
+        refresh();
+        if(!Filter.running)requestVpn();
+    }
     public void onCreate(Bundle state){
         super.onCreate(state);
+        if(state!=null)requesting=state.getBoolean("requesting",false);
 
         ScrollView scroll=new ScrollView(this); scroll.setBackgroundColor(0xff0c171d);
         column=new LinearLayout(this); column.setOrientation(LinearLayout.VERTICAL);
         column.setPadding(dp(56),dp(28),dp(56),dp(34)); scroll.addView(column);
-        label("ALPHADOG RSA     /     TV     1.3.2.1",13,0xff71f4c4);
-        label("Spotify+ TV",32,Color.WHITE).setTypeface(Typeface.DEFAULT_BOLD);
-        launch=action("Continue to Spotify+",()->open(new Intent().setClassName(this,"com.spotify.tv.android.SpotifyTVActivity")));
+        label("ALPHADOG RSA     /     TV     1.3.2.2",13,0xff71f4c4);
+        label("Spotify+",32,Color.WHITE).setTypeface(Typeface.DEFAULT_BOLD);
+        launch=action("Continue to Spotify+",()->{
+            if(Filter.running)open(new Intent().setClassName(this,"com.spotify.tv.android.SpotifyTVActivity"));
+            else requestVpn();
+        });
+        launch.setEnabled(false);
         status=label("",16,0xffc3d7df);
-        enable=action("Enable ad blocker  •  Start on boot",()->{
-            new AlertDialog.Builder(this).setTitle("Use AdGuard DNS on this TV?")
-                .setMessage("This local VPN sends system DNS queries to AdGuard over HTTPS. It starts again after reboot until disabled. It uses the TV’s VPN slot. Streaming ads and apps with their own DNS can bypass filtering.")
-                .setNegativeButton("Cancel",null).setPositiveButton("Continue",(d,w)->requestVpn()).show();
+        label("DNS filtering is required before continuing. System DNS queries go to AdGuard over HTTPS. Android asks for VPN permission once. Music and video use your normal connection. In-stream ads may bypass filtering.",14,0xffb0c1c8);
+        enable=action("Retry DNS setup",this::requestVpn);
+        disable=action("Stop filtering and exit",()->{
+            Boot.save(this,false);
+            Filter.stop(this);
+            finish();
         });
-        disable=action("Turn off filtering and auto-start",()->{
-            Boot.save(this,false); stopService(new Intent(this,Filter.class));refresh();
-        });
-        label("Only DNS goes through the local VPN. Music and video use your normal connection.",14,0xffb0c1c8);
-        action("Spotify+ ad controls",()->info("Spotify+ settings","Open Settings → Spotify+ TV → Mute detected ads. Hush helper setup is unavailable in this preview."));
-        setContentView(scroll); launch.requestFocus();
+        action("Spotify+ ad controls",()->info("Spotify+ settings","Open Settings → Spotify+ TV → Mute detected ads. Hush helper setup is unavailable in this build."));
+        setContentView(scroll);
+        refresh();
+        if(state==null)timer.post(()->{if(!isFinishing()&&!isDestroyed())requestVpn();});
     }
     void requestVpn(){
+        if(requesting || startDeadline>android.os.SystemClock.elapsedRealtime() || isFinishing() || isDestroyed())return;
+        if(Filter.running){refresh();return;}
         try{
-            if(!Filter.running && Boot.busy(this)){
-                info("Another VPN is active","Disconnect it first if you want to use AdGuard filtering.");return;
+            if(Boot.busy(this)){
+                info("Another VPN is active","Disconnect it first to start DNS filtering. You may exit instead.");return;
             }
             Intent ask=android.net.VpnService.prepare(this);
-            if(ask!=null)startActivityForResult(ask,42);else startFilter();
-        }catch(RuntimeException e){info("VPN unavailable","Check your TV's VPN settings and device restrictions.");}
+            if(ask!=null){
+                requesting=true;
+                refresh();
+                startActivityForResult(ask,42);
+            }else startFilter();
+        }catch(RuntimeException e){
+            requesting=false;
+            refresh();
+            info("VPN unavailable","Check your TV's VPN settings and device restrictions.");
+        }
+    }
+    protected void onSaveInstanceState(Bundle state){
+        super.onSaveInstanceState(state);
+        state.putBoolean("requesting",requesting);
     }
     protected void onActivityResult(int code,int result,Intent data){
         super.onActivityResult(code,result,data);
-        if(code==42 && result==RESULT_OK)startFilter();
+        if(code!=42)return;
+        requesting=false;
+        if(result==RESULT_OK)startFilter();
+        else {
+            Boot.save(this,false);
+            refresh();
+        }
     }
     void startFilter(){
-        if(!Boot.save(this,true)||!Boot.start(this))info("Unable to start","Check VPN permission and try again.");
+        if(Filter.running){refresh();return;}
+        if(!Boot.save(this,true)||!Boot.start(this)){
+            startDeadline=0;
+            info("Unable to start","Check VPN permission and try again.");
+        }else startDeadline=android.os.SystemClock.elapsedRealtime()+15000;
         refresh();
     }
     public void onResume(){super.onResume();timer.removeCallbacks(tick);tick.run();}
     public void onPause(){timer.removeCallbacks(tick);super.onPause();}
     void refresh(){
         boolean wanted=Boot.enabled(this);
-        String message=(!wanted?"Ad blocker off    /    Auto-start off":
-            (Filter.running?Filter.state:"Filtering paused • Select Enable to retry")+"    /    Auto-start on");
+        boolean active=Filter.running&&wanted;
+        if(active)startDeadline=0;
+        boolean pending=requesting || startDeadline>android.os.SystemClock.elapsedRealtime();
+        String message=active?Filter.state+"    /    Auto-start on":
+            requesting?"Approve Android's VPN permission to continue":
+            pending?"Starting DNS filtering…":
+            "DNS filtering required    /    Select Retry DNS setup";
         if(!message.contentEquals(status.getText()))status.setText(message);
-        String caption=(wanted&&!Filter.running?"Retry ad blocker":"Enable ad blocker  •  Start on boot");
-        if(!caption.contentEquals(enable.getText()))enable.setText(caption);
-        enable.setVisibility(Filter.running&&wanted?View.GONE:View.VISIBLE);
-        disable.setVisibility(wanted?View.VISIBLE:View.GONE);
+        boolean wasEnabled=launch.isEnabled();
+        launch.setEnabled(active);
+        enable.setEnabled(!pending);
+        enable.setVisibility(active?View.GONE:View.VISIBLE);
+        disable.setText(wanted?"Stop filtering and exit":"Exit Spotify+");
+        if(active&&!wasEnabled)launch.requestFocus();
+        else if(!active&&!pending&&!enable.hasFocus()&&!disable.hasFocus())enable.requestFocus();
     }
     void info(String title,String body){
         if(!isFinishing()&&!isDestroyed())new AlertDialog.Builder(this).setTitle(title).setMessage(body).setPositiveButton("OK",null).show();

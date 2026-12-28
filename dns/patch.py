@@ -23,7 +23,7 @@ for provider in list(app.findall('provider')):
     if 'hush' in provider.get(a+'authorities',''):app.remove(provider)
 app.set(a+'debuggable','false')
 app.set(a+'allowBackup','false')
-app.set(a+'label','Spotify+ VPN')
+app.set(a+'label','Spotify+')
 player=next(x for x in app.findall('activity') if x.get(a+'name')==old+'.SpotifyTVActivity')
 for node in list(app):
     for intent in node.findall('intent-filter'):
@@ -62,7 +62,7 @@ print("Component classes:", [node.get(a+"name") for node in [app,*app]])
 tree.write(p,encoding='utf-8',xml_declaration=True)
 y=Path('decoded/apktool.yml')
 s=y.read_text()
-s=re.sub(r'(?m)^  versionName: .*','  versionName: 1.3.2.1',s)
-s=re.sub(r'(?m)^  versionCode: .*',"  versionCode: '2340203'",s)
+s=re.sub(r'(?m)^  versionName: .*','  versionName: 1.3.2.2',s)
+s=re.sub(r'(?m)^  versionCode: .*',"  versionCode: '2340204'",s)
 s=re.sub(r'(?m)^  renameManifestPackage: .*\n','',s)
 y.write_text(s)
