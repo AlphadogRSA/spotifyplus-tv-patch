@@ -1,10 +1,21 @@
-# Spotify+ TV 1.3.0.9
+# Spotify+
 
 **An open-source Android TV extension and patch project**, maintained by [Tumelo Rathebe / AlphadogRSA](https://github.com/AlphadogRSA), for the inspected Spotify TV 1.134.2 ARMv7 client. Custom controls live inside Spotify's existing Settings/profile menu.
 
-## Download the latest build
+## Download Spotify+ 1.3.2.1
 
-**[Latest release: Spotify+ TV 1.3.0.9](https://github.com/AlphadogRSA/spotifyplus-tv-patch/releases/latest)** · Built 27 October 2026
+**[Spotify+ 1.3.2.1](https://github.com/AlphadogRSA/spotifyplus-tv-patch/releases/tag/vpn-v1.3.2.1)** · Released 27 December 2026
+
+- [Android TV APK](https://github.com/AlphadogRSA/spotifyplus-tv-patch/releases/download/vpn-v1.3.2.1/SpotifyPlus-VPN-TV.apk)
+- [SHA-256 checksums](https://github.com/AlphadogRSA/spotifyplus-tv-patch/releases/download/vpn-v1.3.2.1/SHA256SUMS.txt)
+
+This update adds optional DNS filtering and automatic startup after reboot following Android's one-time VPN approval. No PC, root or ADB is required for filtering. Android TV 9+ with 32-bit ARM support is required. Automatic startup was checked in an Android emulator; physical TV playback and sign-in remain untested. DNS filtering does not guarantee removal of in-stream ads.
+
+**Installation compatibility:** This build currently installs alongside 1.3.0.9 using a different package and signing key, not as an in-place update. A separate sign-in is required. Hush setup and external media browsing are unavailable in 1.3.2.1. Keep the older installation if you rely on those features.
+
+## Previous build: Spotify+ 1.3.0.9
+
+**[Spotify+ 1.3.0.9 release](https://github.com/AlphadogRSA/spotifyplus-tv-patch/releases/tag/v1.3.0.9)** · Built 27 October 2026
 
 - [Signed Android TV APK](https://github.com/AlphadogRSA/spotifyplus-tv-patch/releases/download/v1.3.0.9/SpotifyPlus-TV-1.3.0.9.apk)
 - [Windows installer ZIP](https://github.com/AlphadogRSA/spotifyplus-tv-patch/releases/download/v1.3.0.9/SpotifyPlus-TV-1.3.0.9-Windows-Installer.zip)
