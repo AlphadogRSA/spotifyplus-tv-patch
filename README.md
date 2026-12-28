@@ -2,27 +2,26 @@
 
 **An open-source Android TV extension and patch project**, maintained by [Tumelo Rathebe / AlphadogRSA](https://github.com/AlphadogRSA), for the inspected Spotify TV 1.134.2 ARMv7 client. Custom controls live inside Spotify's existing Settings/profile menu.
 
-## Download Spotify+ 1.3.2.2
+## Download Spotify+ 1.3.3
 
-**[Latest release: Spotify+ 1.3.2.2](https://github.com/AlphadogRSA/spotifyplus-tv-patch/releases/latest)** · Released 28 December 2026
+**[Latest release: Spotify+ 1.3.3](https://github.com/AlphadogRSA/spotifyplus-tv-patch/releases/latest)** · Released 28 December 2026
 
 - [Android TV APK — permanent Latest download](https://github.com/AlphadogRSA/spotifyplus-tv-patch/releases/latest/download/SpotifyPlus-TV.apk)
-- [SHA-256 checksums for 1.3.2.2](https://github.com/AlphadogRSA/spotifyplus-tv-patch/releases/download/v1.3.2.2/SHA256SUMS.txt)
+- [SHA-256 checksums for 1.3.3](https://github.com/AlphadogRSA/spotifyplus-tv-patch/releases/download/v1.3.3/SHA256SUMS.txt)
 
-The permanent download URL follows GitHub's Latest release; future production releases must retain the `SpotifyPlus-TV.apk` asset name. The public [release metadata endpoint](https://api.github.com/repos/AlphadogRSA/spotifyplus-tv-patch/releases/latest) reports the release tag and asset digest. The current APK does not include an in-app updater. A future updater requires a compatible package name and retained signing key; existing installations cannot be silently migrated.
+### Permanent update channel
 
-### What's new in 1.3.2.2
+- One-time migration: the new application ID is `za.co.alphadogrsa.spotifyplus`. Previous installations and their app data remain separate. Sign in again and stop the old app's DNS filtering before setting up the new app; Android allows only one active VPN.
+- On opening, Spotify+ checks the [production GitHub release metadata](https://api.github.com/repos/AlphadogRSA/spotifyplus-tv-patch/releases/latest). When a newer production APK is available, select the update; size, SHA-256, package, version and signing certificate are checked before Android's installer opens.
+- Android requires its install-from-this-source permission and installation confirmation. The app does not silently install updates. Failure to check for updates doesn't prevent normal playback.
+- All future production APKs keep the same package, signing certificate and `SpotifyPlus-TV.apk` asset name. The permanent download URL follows Latest. No extra update hosting is required.
+- DNS filtering starts setup automatically; accept Android's VPN permission once. Continue unlocks after the route is active. Filtering starts again on reboot and can be stopped safely. DNS filtering does not guarantee blocking in-stream ads.
 
-- DNS filtering is configured automatically when you open Spotify+. Android asks for VPN consent once; approve it to continue.
-- Continue is enabled only once the DNS route is active. The filtering service starts automatically after a normal reboot; no PC, ADB or root is required on your TV.
-- Stop filtering and exit safely closes the DNS service and stops automatic startup until you open Spotify+ and set it up again. Android VPN settings remain available.
-- The app and release are simply named Spotify+.
+Android TV 9+ with 32-bit ARM support. The permission prompt, denial/retry, DNS route/reboot, safe stop, installation alongside 1.3.2.2 and same-certificate in-place upgrade to a higher version were verified on an Android emulator. Actual physical TV playback/sign-in and a live in-app download of a future public APK are not yet verified. Hush and external media browsing remain unavailable in the DNS-enabled build.
 
-Android TV 9+ with 32-bit ARM support. DNS lookups are sent to AdGuard over HTTPS; normal media connections are not routed through the local VPN. DNS filtering does not guarantee removal of in-stream ads. Automatic system consent, denial, approval, reboot restoration and explicit stop were verified on an Android emulator. Physical TV playback and sign-in remain untested.
+**Matching source:** [v1.3.3](https://github.com/AlphadogRSA/spotifyplus-tv-patch/tree/v1.3.3). The verified release signing certificate SHA-256 is `fd2f78509adeff971fbf8891bf4d5501d27fec1ce7575b342d0ad380ed2d92ca`. The private recovery backup is retained separately; don't publish signing secrets or test-only APKs.
 
-**Installation compatibility:** 1.3.2.2 installs alongside the original 1.3.0.9 player, not as an in-place update. If you already installed [1.3.2.1](https://github.com/AlphadogRSA/spotifyplus-tv-patch/releases/tag/vpn-v1.3.2.1), the new build shares its package name but has a different one-build signing key. Android cannot install over that version. Keep the old installation and app data if you need them; do not uninstall simply to test. Hush setup and external media browsing remain unavailable in the DNS-enabled build.
-
-The matching DNS integration source is in [dns/](dns/), and the signed release was built and verified from [tag v1.3.2.2](https://github.com/AlphadogRSA/spotifyplus-tv-patch/tree/v1.3.2.2). The previous-build instructions below do not apply to the new APK.
+Earlier DNS builds remain available at [v1.3.2.2](https://github.com/AlphadogRSA/spotifyplus-tv-patch/releases/tag/v1.3.2.2) and [1.3.2.1](https://github.com/AlphadogRSA/spotifyplus-tv-patch/releases/tag/vpn-v1.3.2.1). They do not contain the new updater and cannot be installed over one another due to the older one-build signing keys.
 
 ## Previous build: Spotify+ 1.3.0.9
 

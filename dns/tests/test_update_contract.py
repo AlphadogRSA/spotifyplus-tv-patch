@@ -1,0 +1,22 @@
+import unittest
+from pathlib import Path
+ROOT=Path(__file__).resolve().parents[1]
+class UpdateContract(unittest.TestCase):
+    def test_distinct_migration_package(self):
+        patch=(ROOT/'patch.py').read_text()
+        self.assertIn("new='za.co.alphadogrsa.spotifyplus'",patch)
+        self.assertIn("versionName: 1.3.3",patch)
+        self.assertIn("2340205",patch)
+    def test_startup_update_check_does_not_gate_dns(self):
+        home=(ROOT/'Home.java').read_text()
+        self.assertIn("updates.check(false)",home)
+        self.assertIn("if(candidate==null)check(true)",(ROOT/"Updater.java").read_text())
+        self.assertIn("launch.setEnabled(active)",home)
+    def test_update_installer_uses_private_uri(self):
+        patch=(ROOT/'patch.py').read_text()
+        self.assertIn("REQUEST_INSTALL_PACKAGES",patch)
+        self.assertIn("UpdateFiles",patch)
+        self.assertIn("grantUriPermissions",patch)
+        self.assertIn("a+'exported':'false'",patch)
+if __name__=='__main__': unittest.main()
+

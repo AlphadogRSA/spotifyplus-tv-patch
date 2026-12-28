@@ -9,7 +9,8 @@ ET.register_namespace('android',ns)
 a='{'+ns+'}'
 app=root.find('application')
 old='com.spotify.tv.android'
-new='za.co.alphadogrsa.spotifyvpn'
+new='za.co.alphadogrsa.spotifyplus'
+classes='za.co.alphadogrsa.spotifyvpn'
 assert root.get('package')==old
 for node in [app,*app]:
     for key in ['name','targetActivity','backupAgent']:
@@ -29,18 +30,19 @@ for node in list(app):
     for intent in node.findall('intent-filter'):
         if any('LAUNCHER' in x.get(a+'name','') for x in intent.findall('category')):
             node.remove(intent)
-home=ET.SubElement(app,'activity',{a+'name':new+'.Home',a+'exported':'true',a+'launchMode':'singleTask',a+'screenOrientation':'landscape',a+'theme':'@android:style/Theme.Material.NoActionBar.Fullscreen'})
+home=ET.SubElement(app,'activity',{a+'name':classes+'.Home',a+'exported':'true',a+'launchMode':'singleTask',a+'screenOrientation':'landscape',a+'theme':'@android:style/Theme.Material.NoActionBar.Fullscreen'})
 f=ET.SubElement(home,'intent-filter')
 ET.SubElement(f,'action',{a+'name':'android.intent.action.MAIN'})
 for cat in ['LAUNCHER','LEANBACK_LAUNCHER']:ET.SubElement(f,'category',{a+'name':'android.intent.category.'+cat})
-for perm in ['INTERNET','ACCESS_NETWORK_STATE','FOREGROUND_SERVICE','RECEIVE_BOOT_COMPLETED']:
+for perm in ['INTERNET','ACCESS_NETWORK_STATE','FOREGROUND_SERVICE','RECEIVE_BOOT_COMPLETED','REQUEST_INSTALL_PACKAGES']:
     permission='android.permission.'+perm
     if not any(x.get(a+'name')==permission for x in root.findall('uses-permission')):
         root.insert(0,ET.Element('uses-permission',{a+'name':permission}))
-service=ET.SubElement(app,'service',{a+'name':new+'.Filter',a+'exported':'false',a+'permission':'android.permission.BIND_VPN_SERVICE'})
+service=ET.SubElement(app,'service',{a+'name':classes+'.Filter',a+'exported':'false',a+'permission':'android.permission.BIND_VPN_SERVICE'})
 ET.SubElement(ET.SubElement(service,'intent-filter'),'action',{a+'name':'android.net.VpnService'})
 ET.SubElement(service,'meta-data',{a+'name':'android.net.VpnService.SUPPORTS_ALWAYS_ON',a+'value':'false'})
-receiver=ET.SubElement(app,'receiver',{a+'name':new+'.Boot',a+'exported':'false'})
+ET.SubElement(app,'provider',{a+'name':classes+'.UpdateFiles',a+'authorities':new+'.updates',a+'exported':'false',a+'grantUriPermissions':'true'})
+receiver=ET.SubElement(app,'receiver',{a+'name':classes+'.Boot',a+'exported':'false'})
 events=ET.SubElement(receiver,'intent-filter')
 for action in ['BOOT_COMPLETED','MY_PACKAGE_REPLACED']:
     ET.SubElement(events,'action',{a+'name':'android.intent.action.'+action})
@@ -62,7 +64,8 @@ print("Component classes:", [node.get(a+"name") for node in [app,*app]])
 tree.write(p,encoding='utf-8',xml_declaration=True)
 y=Path('decoded/apktool.yml')
 s=y.read_text()
-s=re.sub(r'(?m)^  versionName: .*','  versionName: 1.3.2.2',s)
-s=re.sub(r'(?m)^  versionCode: .*',"  versionCode: '2340204'",s)
+s=re.sub(r'(?m)^  versionName: .*','  versionName: 1.3.3',s)
+s=re.sub(r'(?m)^  versionCode: .*',"  versionCode: '2340205'",s)
 s=re.sub(r'(?m)^  renameManifestPackage: .*\n','',s)
 y.write_text(s)
+

@@ -19,6 +19,7 @@ public class Home extends Activity {
     Button launch;
     Button enable, disable;
     boolean requesting;
+    Updater updates;
     long startDeadline;
     final android.os.Handler timer=new android.os.Handler(android.os.Looper.getMainLooper());
     final Runnable tick=new Runnable(){public void run(){refresh();timer.postDelayed(this,1000);}};
@@ -54,7 +55,7 @@ public class Home extends Activity {
         ScrollView scroll=new ScrollView(this); scroll.setBackgroundColor(0xff0c171d);
         column=new LinearLayout(this); column.setOrientation(LinearLayout.VERTICAL);
         column.setPadding(dp(56),dp(28),dp(56),dp(34)); scroll.addView(column);
-        label("ALPHADOG RSA     /     TV     1.3.2.2",13,0xff71f4c4);
+        label("ALPHADOG RSA     /     TV     1.3.3",13,0xff71f4c4);
         label("Spotify+",32,Color.WHITE).setTypeface(Typeface.DEFAULT_BOLD);
         launch=action("Continue to Spotify+",()->{
             if(Filter.running)open(new Intent().setClassName(this,"com.spotify.tv.android.SpotifyTVActivity"));
@@ -70,9 +71,11 @@ public class Home extends Activity {
             finish();
         });
         action("Spotify+ ad controls",()->info("Spotify+ settings","Open Settings → Spotify+ TV → Mute detected ads. Hush helper setup is unavailable in this build."));
+        Button update=action("Check for updates",()->updates.click());
+        updates=new Updater(this,update);
         setContentView(scroll);
         refresh();
-        if(state==null)timer.post(()->{if(!isFinishing()&&!isDestroyed())requestVpn();});
+        if(state==null){timer.post(()->{if(!isFinishing()&&!isDestroyed())requestVpn();});updates.check(false);}
     }
     void requestVpn(){
         if(requesting || startDeadline>android.os.SystemClock.elapsedRealtime() || isFinishing() || isDestroyed())return;
@@ -142,3 +145,4 @@ public class Home extends Activity {
         try{startActivity(i);}catch(RuntimeException e){info("Could not open","Check your TV's app permissions and installer settings.");}
     }
 }
+

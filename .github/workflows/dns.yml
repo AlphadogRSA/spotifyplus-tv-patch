@@ -1,9 +1,14 @@
 name: Spotify+ build and DNS verification
 on:
   push:
-    branches: [main, feat/auto-dns-1322]
+    branches: [main]
     paths: ['dns/**', '.github/workflows/dns.yml']
   workflow_dispatch:
+    inputs:
+      production:
+        description: Build with retained production signing key
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -19,11 +24,20 @@ jobs:
         run: bash dns/build.sh
         env:
           GH_TOKEN: ${{ github.token }}
+          SPOTIFY_SIGNING_KEYSTORE_B64: ${{ secrets.SPOTIFY_SIGNING_KEYSTORE_B64 }}
+          SPOTIFY_SIGNING_PASSWORD: ${{ secrets.SPOTIFY_SIGNING_PASSWORD }}
+          SPOTIFY_REQUIRE_RELEASE_KEY: ${{ inputs.production && '1' || '0' }}
       - uses: actions/upload-artifact@v4
         if: hashFiles('out/SpotifyPlus-TV.apk') != ''
         with:
-          name: SpotifyPlus-TV
+          name: ${{ inputs.production && 'SpotifyPlus-TV-release-candidate' || 'SpotifyPlus-TV-CI-only' }}
           path: out/
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        if: hashFiles('upgrade-test/upgrade-test.apk') != ''
+        with:
+          name: SpotifyPlus-upgrade-test-never-release
+          path: upgrade-test/
           retention-days: 2
   reboot:
     needs: build
@@ -36,7 +50,11 @@ jobs:
           java-version: '17'
       - uses: actions/download-artifact@v4
         with:
-          name: SpotifyPlus-TV
+          name: ${{ inputs.production && 'SpotifyPlus-TV-release-candidate' || 'SpotifyPlus-TV-CI-only' }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: SpotifyPlus-upgrade-test-never-release
+          path: upgrade-test
       - env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -66,8 +84,13 @@ jobs:
           adb shell getprop ro.product.cpu.abilist
           adb shell wm density 200
           timeout 35 adb install -t SpotifyPlus-TV.apk
-          app=za.co.alphadogrsa.spotifyvpn
-          adb shell am start -W -n "$app/.Home"
+          app=za.co.alphadogrsa.spotifyplus
+          home="$app/za.co.alphadogrsa.spotifyvpn.Home"
+          gh release download v1.3.2.2 -R "$GITHUB_REPOSITORY" -p SpotifyPlus-TV.apk -O previous.apk
+          timeout 35 adb install -t previous.apk
+          adb shell pm list packages | grep -Fx 'package:za.co.alphadogrsa.spotifyvpn'
+          adb shell pm list packages | grep -Fx "package:$app"
+          adb shell am start -W -n "$home"
           sleep 4
           function tap(){
             adb shell uiautomator dump /sdcard/ui.xml
@@ -124,9 +147,22 @@ jobs:
           adb shell appops get "$app" ACTIVATE_VPN || true
           check
           echo "DNS permission prompted automatically, denial blocks playback, approval enables playback, and route restored before opening app"
-          adb shell am start -W -n "$app/.Home"
+          adb shell am start -W -n "$home"
           sleep 3
           gate true
+          # Same-certificate update must install in place, keep the existing package and
+          # stored permission/state, and leave the predecessor package untouched.
+          before=$(adb shell dumpsys package "$app" | grep -m1 'firstInstallTime=' | tr -d '\r')
+          timeout 35 adb install -r -t upgrade-test/upgrade-test.apk
+          adb shell dumpsys package "$app" | grep 'versionCode=2340206'
+          after=$(adb shell dumpsys package "$app" | grep -m1 'firstInstallTime=' | tr -d '\r')
+          test "$before" = "$after"
+          adb shell pm list packages | grep -Fx 'package:za.co.alphadogrsa.spotifyvpn'
+          adb shell am start -W -n "$home"
+          sleep 6
+          check
+          gate true
+          echo "Same-certificate update installed in place; original package and DNS permission retained"
           tap "stop filtering and exit"
           # Check active service/current route, not historical connectivity logs.
           for attempt in {1..12}; do
@@ -146,3 +182,4 @@ jobs:
             echo "DNS service or active route still present after explicit stop" >&2
             exit 1
           fi
+
