@@ -1,0 +1,127 @@
+name: Verify exact Spotify+ 1.3.4 signed artifact
+on:
+  push:
+    branches: [verify/native-134]
+    paths: ['.github/workflows/verify-native-134.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  emulator:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Download exact previously built APK and upgrade fixture
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download 52306265051 -R "$GITHUB_REPOSITORY" -n SpotifyPlus-134-tested
+          gh run download 52306265051 -R "$GITHUB_REPOSITORY" -n SpotifyPlus-134-upgrade-test-never-release -D upgrade-test
+          echo "b895a0ff499d7552c9aef1a205f257e8a85930338db85bd7468c50e35bb1cee9  SpotifyPlus-TV.apk" | sha256sum --check
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          sha256sum --check SHA256SUMS.txt
+          sudo chown "$USER" /dev/kvm
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
+          timeout 180 sdkmanager "system-images;android-30;google_apis;x86_64" "emulator" >/dev/null
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo no | timeout 40 avdmanager create avd -n test -k 'system-images;android-30;google_apis;x86_64'
+          export ANDROID_AVD_HOME="$(dirname "$(find "$HOME" -name test.ini -print -quit)")"
+          emulator -avd test -skin 1280x720 -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader -no-metrics -memory 2048 > /tmp/emu.log 2>&1 &
+          trap 'tail -5 /tmp/emu.log; timeout 5 adb logcat -b crash -d | tail -40; timeout 5 adb logcat -d -s SpotifyPlusUpdate DeckBoot | tail -60' EXIT
+          function ready(){
+            timeout 65 adb wait-for-device
+            limit=$((SECONDS + 105))
+            until [[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" == 1 ]]; do if ((SECONDS>limit)); then exit 1; fi; sleep 3; done
+            adb shell input keyevent 82
+            sleep 6
+          }
+          ready
+          app=za.co.alphadogrsa.spotifyplus
+          home="$app/za.co.alphadogrsa.spotifyvpn.Home"
+          player="$app/com.spotify.tv.android.SpotifyTVActivity"
+          adb shell wm density 200
+          gh release download v1.3.3 -R "$GITHUB_REPOSITORY" -p SpotifyPlus-TV.apk -O previous.apk
+          timeout 35 adb install -t previous.apk
+          adb shell dumpsys package "$app" | grep 'versionCode=2340205'
+          before=$(adb shell dumpsys package "$app" | grep -m1 'firstInstallTime=' | tr -d '\r')
+          timeout 35 adb install -r -t SpotifyPlus-TV.apk
+          adb shell dumpsys package "$app" | grep 'versionCode=2340207'
+          after=$(adb shell dumpsys package "$app" | grep -m1 'firstInstallTime=' | tr -d '\r')
+          test "$before" = "$after"
+          adb shell am start -W -n "$home"
+          function tap(){
+            adb shell uiautomator dump /sdcard/ui.xml
+            adb exec-out cat /sdcard/ui.xml >/tmp/ui.xml
+            python3 - "$1" <<'PY'
+          import re,sys,subprocess,xml.etree.ElementTree as E
+          nodes=list(E.parse('/tmp/ui.xml').iter('node'))
+          print([n.get('text') for n in nodes if n.get('text')])
+          n=next(n for n in nodes if n.get('text','').lower().startswith(sys.argv[1]))
+          x,y,X,Y=map(int,re.findall(r'\d+',n.get('bounds')))
+          assert n.get('enabled')=='true' and X>x and Y>y,n.attrib
+          subprocess.check_call(['adb','shell','input','tap',str((x+X)//2),str((y+Y)//2)])
+          PY
+            sleep 2
+          }
+          function waitlog(){
+            for i in {1..24}; do if adb logcat -d -s SpotifyPlusUpdate | grep -qF "$1"; then return 0; fi; sleep 3; done
+            adb logcat -d -s SpotifyPlusUpdate; return 1
+          }
+          waitlog "Mandatory startup check passed"
+          sleep 3
+          tap "cancel"
+          adb shell dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity' | grep -F "$home"
+          if adb logcat -d -s SpotifyPlusUpdate | grep -q 'Starting player after update and DNS gates'; then echo "Player started without permission" >&2; exit 1; fi
+          tap "retry"
+          tap "ok"
+          waitlog "Starting player after update and DNS gates"
+          # The WebView player may redirect to its own login/initialisation activity.
+          # Inspect the actual top activity and visible text rather than presuming a single component.
+          resumed=""
+          for attempt in {1..12}; do
+            resumed=$(adb shell dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity' || true)
+            echo "Resumed: $resumed"
+            if [[ "$resumed" == *"$app/"* && "$resumed" != *"spotifyvpn.Home"* ]]; then break; fi
+            sleep 3
+          done
+          adb shell dumpsys activity activities | grep -E 'ActivityRecord|mResumedActivity|topResumedActivity' | tail -30 || true
+          adb logcat -d -s ActivityTaskManager SpotifyPlusUpdate SPTV AndroidRuntime | tail -70 || true
+          adb shell uiautomator dump /sdcard/ui.xml || true
+          adb exec-out cat /sdcard/ui.xml > /tmp/player.xml || true
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+          try:
+              nodes=list(ET.parse('/tmp/player.xml').iter('node'))
+              print('Visible UI:', [(n.get('package'),n.get('text'),n.get('content-desc')) for n in nodes if n.get('text') or n.get('content-desc')][:40])
+          except Exception as e: print(type(e).__name__)
+          PY
+          [[ "$resumed" == *"$app/"* && "$resumed" != *"spotifyvpn.Home"* ]]
+          adb logcat -d -s ActivityTaskManager | grep -F "$app/com.spotify.tv.android.SpotifyTVActivity" | tail -5
+          echo "Verified Spotify player/login activity is foreground after startup"
+          adb shell dumpsys activity services "$app" | grep 'ServiceRecord.*Filter'
+          adb shell dumpsys connectivity | grep -qE 'NetworkAgentInfo.*type: VPN.*CONNECTED/CONNECTED.*10\.111\.0\.2'
+          echo "Signed 1.3.3 -> 1.3.4 upgrade, required update check, DNS cancellation/retry, and automatic player launch passed"
+          sleep 30
+          bootid=$(adb shell cat /proc/sys/kernel/random/boot_id)
+          timeout 30 adb shell svc power reboot || true
+          timeout 60 adb wait-for-disconnect || true
+          sleep 6
+          ready
+          test "$bootid" != "$(adb shell cat /proc/sys/kernel/random/boot_id)"
+          for attempt in {1..18}; do if adb shell dumpsys activity services "$app" | grep -q 'ServiceRecord.*Filter'; then break; fi; sleep 4; done
+          adb shell dumpsys connectivity | grep -qE 'NetworkAgentInfo.*type: VPN.*CONNECTED/CONNECTED.*10\.111\.0\.2'
+          echo "Consent-gated DNS remained automatic after reboot"
+          # The upgrade fixture is never published; check persistent signing and app data.
+          timeout 35 adb install -r -t upgrade-test/upgrade-test.apk
+          adb shell dumpsys package "$app" | grep 'versionCode=2340208'
+          after2=$(adb shell dumpsys package "$app" | grep -m1 'firstInstallTime=' | tr -d '\r')
+          test "$before" = "$after2"
+          echo "Same-signing-key higher-version update verified"
