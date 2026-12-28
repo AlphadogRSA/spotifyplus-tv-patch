@@ -22,6 +22,8 @@ for node in root:
     if node.get(a+'name','').startswith(old+'.'):node.set(a+'name',node.get(a+'name').replace(old,new))
 for provider in list(app.findall('provider')):
     if 'hush' in provider.get(a+'authorities',''):app.remove(provider)
+for perm in list(root.findall('uses-permission')):
+    if perm.get(a+'name')=='android.permission.DUMP':root.remove(perm)
 app.set(a+'debuggable','false')
 app.set(a+'allowBackup','false')
 app.set(a+'label','Spotify+')
@@ -64,8 +66,9 @@ print("Component classes:", [node.get(a+"name") for node in [app,*app]])
 tree.write(p,encoding='utf-8',xml_declaration=True)
 y=Path('decoded/apktool.yml')
 s=y.read_text()
-s=re.sub(r'(?m)^  versionName: .*','  versionName: 1.3.3',s)
-s=re.sub(r'(?m)^  versionCode: .*',"  versionCode: '2340205'",s)
+s=re.sub(r'(?m)^  versionName: .*','  versionName: 1.3.4',s)
+s=re.sub(r'(?m)^  versionCode: .*',"  versionCode: '2340207'",s)
 s=re.sub(r'(?m)^  renameManifestPackage: .*\n','',s)
 y.write_text(s)
+
 

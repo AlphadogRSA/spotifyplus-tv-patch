@@ -14,12 +14,17 @@ grep "^package: name='com.spotify.tv.android'.*versionName='1.3.0.9'" player.txt
 gh release download v2.12.1 -R iBotPeaches/Apktool -p apktool_2.12.1.jar -O apktool.jar
 java -jar apktool.jar d -s assets/player.apk -o decoded
 python3 tests/test_launch_contract.py
+python3 tests/test_startup_contract.py
 python3 tests/test_update_contract.py
 python3 patch.py
+python3 replace_player_dex.py decoded/classes5.dex
+cp ../player/assets/spotifyplus-settings.js decoded/assets/spotifyplus-settings.js
+cp brand.webp decoded/assets/alphadog-rsa-logo-v2.webp
+echo "af9293b3ef2a2a6fac7a0733f9f55df92ed0dc563a6373ed0ff9894c3149c721  decoded/assets/alphadog-rsa-logo-v2.webp" | sha256sum --check
 javac -d tests/out Packet.java tests/Check.java UpdatePolicy.java tests/UpdatePolicyCheck.java
 java -ea -cp tests/out za.co.alphadogrsa.spotifyvpn.UpdatePolicyCheck
 java -ea -cp tests/out za.co.alphadogrsa.spotifyvpn.Check
-javac -encoding UTF-8 -source 8 -target 8 -classpath "$jar" -d classes *.java
+javac -encoding UTF-8 -source 8 -target 8 -classpath "$jar" -d classes *.java ../player/src/dev/aurora/tvpatch/*.java
 d8 --min-api 28 --lib "$jar" --output . $(find classes -name '*.class')
 function build_payload(){
   rm -f base.apk
@@ -59,12 +64,13 @@ if [[ "$release_signing" == true ]]; then
     grep -Fx "Signer #1 certificate SHA-256 digest: $EXPECTED_CERT" ../out/Certificate.txt
 fi
 apksigner verify --verbose "$apk"
+python3 replace_player_dex.py --verify "$apk"
 zipalign -c 4 "$apk"
 aapt dump badging "$apk" > final.txt
-grep "^package: name='za.co.alphadogrsa.spotifyplus'.*versionName='1.3.3'" final.txt
+grep "^package: name='za.co.alphadogrsa.spotifyplus'.*versionName='1.3.4'" final.txt
 grep -Fx "application-label:'Spotify+'" final.txt
 grep "leanback-launchable-activity: name='za.co.alphadogrsa.spotifyvpn.Home'" final.txt
-if grep WRITE_SECURE_SETTINGS final.txt; then exit 1; fi
+if grep -E "WRITE_SECURE_SETTINGS|android.permission.DUMP" final.txt; then exit 1; fi
 grep RECEIVE_BOOT_COMPLETED final.txt
 grep REQUEST_INSTALL_PACKAGES final.txt
 aapt dump xmltree "$apk" AndroidManifest.xml > manifest.txt
@@ -77,15 +83,16 @@ grep -F 'com.spotify.tv.android.SpotifyTVApplication' manifest.txt
 grep -F 'com.spotify.tv.android.SpotifyTVActivity' manifest.txt
 # A separate, never-published higher-version APK checks Android's in-place update.
 cp decoded/apktool.yml "$RUNNER_TEMP/spotifyplus-yml"
-sed -i -e "s/versionName: 1.3.3$/versionName: 1.3.3.1/" -e "s/versionCode: '2340205'/versionCode: '2340206'/" decoded/apktool.yml
+sed -i -e "s/versionName: 1.3.4$/versionName: 1.3.4.1/" -e "s/versionCode: '2340207'/versionCode: '2340208'/" decoded/apktool.yml
 build_payload
 mkdir -p ../upgrade-test
 apksigner sign --ks "$key" --ks-pass env:PASS --out ../upgrade-test/upgrade-test.apk aligned.apk
 apksigner verify --print-certs ../upgrade-test/upgrade-test.apk > ../upgrade-test/Certificate.txt
 diff <(grep 'certificate SHA-256 digest' ../out/Certificate.txt) <(grep 'certificate SHA-256 digest' ../upgrade-test/Certificate.txt)
-aapt dump badging ../upgrade-test/upgrade-test.apk | grep "^package: name='za.co.alphadogrsa.spotifyplus'.*versionCode='2340206'.*versionName='1.3.3.1'"
+aapt dump badging ../upgrade-test/upgrade-test.apk | grep "^package: name='za.co.alphadogrsa.spotifyplus'.*versionCode='2340208'.*versionName='1.3.4.1'"
 cp "$RUNNER_TEMP/spotifyplus-yml" decoded/apktool.yml
 cp README.md ../out/Notes.md
 cd ../out
 sha256sum SpotifyPlus-TV.apk | tee SHA256SUMS.txt
+
 

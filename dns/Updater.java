@@ -28,13 +28,13 @@ final class Updater {
     void click(){if(busy)return;if(candidate==null)check(true);else download();}
     void check(boolean manual){
         if(busy||!active())return;
-        busy=true;candidate=null;button.setText("Checking for updates…");button.setEnabled(false);
+        busy=true;candidate=null;home.checking();button.setText("Checking for updates…");button.setEnabled(false);
         new Thread(()->{
             try{
                 PackageInfo installed=home.getPackageManager().getPackageInfo(home.getPackageName(),0);
                 JSONObject json=metadata();
                 String tag=json.getString("tag_name");
-                if(json.optBoolean("draft",true)||json.optBoolean("prerelease",true))throw new IOException("Not a production release");
+                if(!UpdatePolicy.validTag(tag)||json.optBoolean("draft",true)||json.optBoolean("prerelease",true))throw new IOException("Not a production release");
                 Candidate found=null;
                 if(UpdatePolicy.newer(tag,installed.versionName)){
                     JSONArray assets=json.getJSONArray("assets");
@@ -48,13 +48,14 @@ final class Updater {
                     }
                     if(found==null)throw new IOException("No verified production APK");
                 }
+                android.util.Log.i("SpotifyPlusUpdate","Production release checked: "+tag+"; updateRequired="+(found!=null));
                 Candidate next=found;
                 home.runOnUiThread(()->{
                     candidate=next;
                     finish(next==null?"Check for updates":"Install Spotify+ "+next.tag.substring(1)+" update");
-                    if(manual&&next==null&&active())home.info("Spotify+ updates","You already have the latest compatible version.");
+                    if(active()){if(next==null)home.requiredCheckPassed();else home.updateRequired(next.tag.substring(1));}
                 });
-            }catch(Exception e){home.runOnUiThread(()->{finish("Check for updates");if(manual&&active())home.info("Update unavailable","Couldn't check for updates. You can still use Spotify+ and retry later.");});}
+            }catch(Exception e){android.util.Log.w("SpotifyPlusUpdate","Update check failed: "+e.getClass().getSimpleName());home.runOnUiThread(()->{finish("Check for updates");if(active())home.updateProblem("Could not check for updates. Check your connection and retry.",false);});}
         },"spotifyplus-update-check").start();
     }
     void download(){
@@ -65,7 +66,7 @@ final class Updater {
             catch(RuntimeException ignored){}
             return;
         }
-        busy=true;button.setEnabled(false);button.setText("Downloading and verifying update…");
+        busy=true;home.downloading();button.setEnabled(false);button.setText("Downloading and verifying update…");
         new Thread(()->{
             File target=UpdateFiles.apk(home), tmp=new File(home.getCacheDir(),"spotifyplus-update.part");
             try{
@@ -89,6 +90,7 @@ final class Updater {
                 home.runOnUiThread(()->{
                     finish("Install Spotify+ "+next.tag.substring(1)+" update");
                     if(!active())return;
+                    home.updateRequired(next.tag.substring(1));
                     try{
                         Uri u=UpdateFiles.uri(home);
                         Intent i=new Intent(Intent.ACTION_VIEW).setDataAndType(u,"application/vnd.android.package-archive");
@@ -98,7 +100,7 @@ final class Updater {
                 });
             }catch(Exception e){
                 tmp.delete();target.delete();
-                home.runOnUiThread(()->{finish("Install Spotify+ "+next.tag.substring(1)+" update");if(active())home.info("Update not installed","The download could not be verified or is incompatible. Your installed app is unchanged.");});
+                home.runOnUiThread(()->{finish("Install Spotify+ "+next.tag.substring(1)+" update");if(active())home.updateProblem("The update could not be verified. The installed app is unchanged. Retry or exit.",true);});
             }
         },"spotifyplus-update-download").start();
     }
@@ -150,3 +152,4 @@ final class Updater {
         return out.toString();
     }
 }
+
