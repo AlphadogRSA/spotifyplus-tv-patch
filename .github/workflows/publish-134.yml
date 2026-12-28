@@ -11,6 +11,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
       - name: Verify candidate and publish production release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -28,10 +32,13 @@ jobs:
           echo "610875cf0fe21f8913ca365377905643bbf7ffe0936ae8d9ec97880809d9c100  SpotifyPlus-TV.apk" | sha256sum --check
           sha256sum --check SHA256SUMS.txt
           test "$(wc -c < SpotifyPlus-TV.apk)" = 6200722
-          apksigner="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -1)"
-          "$apksigner" verify --print-certs SpotifyPlus-TV.apk | grep -F "Signer #1 certificate SHA-256 digest: fd2f78509adeff971fbf8891bf4d5501d27fec1ce7575b342d0ad380ed2d92ca"
-          aapt="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)"
-          "$aapt" dump badging SpotifyPlus-TV.apk | grep -F "package: name='za.co.alphadogrsa.spotifyplus' versionCode='2340207' versionName='1.3.4'"
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/build-tools/35.0.0:$PATH"
+          if [[ ! -x "$ANDROID_HOME/build-tools/35.0.0/apksigner" ]]; then sdkmanager "build-tools;35.0.0"; fi
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs SpotifyPlus-TV.apk | tee verified-cert.txt
+          grep -F "fd2f78509adeff971fbf8891bf4d5501d27fec1ce7575b342d0ad380ed2d92ca" verified-cert.txt
+          aapt="$ANDROID_HOME/build-tools/35.0.0/aapt"
+          "$aapt" dump badging SpotifyPlus-TV.apk > package.txt
+          grep -F "package: name='za.co.alphadogrsa.spotifyplus' versionCode='2340207' versionName='1.3.4'" package.txt
           cat > release-notes.md <<'EOF'
           ## What’s new
           - Additional options integrated into Spotify’s familiar TV Settings.
