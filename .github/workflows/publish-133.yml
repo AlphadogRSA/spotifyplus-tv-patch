@@ -41,8 +41,10 @@ jobs:
           - Android TV 9+, 32-bit ARM support. The emulator verified consent, reboot, previous installation coexistence, same-certificate in-place upgrade, retained DNS permission and safe stop. Actual TV playback/account sign-in and an end-to-end live download of a future public release remain untested.
           - Existing theme, EQ and sleep features are retained; Hush and external media browsing are unavailable in this DNS-enabled build.
           EOF
-          gh release create v1.3.3 SpotifyPlus-TV.apk SHA256SUMS.txt -R "$GITHUB_REPOSITORY" --target "$TESTED" --title "Spotify+ 1.3.3" --notes-file ReleaseNotes.md --draft
-          gh api "repos/$GITHUB_REPOSITORY/releases/tags/v1.3.3" | jq -e --arg hash "sha256:$APK_SHA" '.draft==true and any(.assets[]; .name=="SpotifyPlus-TV.apk" and .size==6200702 and .digest==$hash)'
-          gh release edit v1.3.3 -R "$GITHUB_REPOSITORY" --draft=false --prerelease=false --latest=true
+          # Recover the exact draft created by the previous attempt. The tag-specific endpoint omits untagged drafts.
+          gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" | jq -s --arg sha "$TESTED" '[.[][] | select(.tag_name=="v1.3.3" and .draft==true and .name=="Spotify+ 1.3.3" and .target_commitish==$sha)]' > drafts.json
+          jq -e --arg hash "sha256:$APK_SHA" 'length==1 and (.[0].assets | any(.name=="SpotifyPlus-TV.apk" and .size==6200702 and .digest==$hash)) and (.[0].assets | any(.name=="SHA256SUMS.txt"))' drafts.json
+          id=$(jq -er '.[0].id' drafts.json)
+          gh api "repos/$GITHUB_REPOSITORY/releases/$id" --method PATCH -F draft=false -F prerelease=false -f make_latest=true | jq -e '.tag_name=="v1.3.3" and .draft==false and .prerelease==false'
           gh api "repos/$GITHUB_REPOSITORY/releases/latest" | jq -e --arg hash "sha256:$APK_SHA" '.tag_name=="v1.3.3" and .draft==false and .prerelease==false and any(.assets[]; .name=="SpotifyPlus-TV.apk" and .digest==$hash)'
           gh release view v1.3.3 -R "$GITHUB_REPOSITORY" --json tagName,url,isDraft,isPrerelease
