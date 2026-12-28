@@ -3,6 +3,9 @@ import android.app.Activity;
 import android.content.*;
 import android.content.pm.*;
 import android.net.Uri;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
 import android.provider.Settings;
 import android.widget.Button;
 import java.io.*;
@@ -114,7 +117,7 @@ final class Updater {
                 ||!Arrays.equals(current.signingInfo.getApkContentsSigners(),incoming.signingInfo.getApkContentsSigners()))
             throw new IOException("Package or signing certificate mismatch");
     }
-    private static JSONObject metadata()throws Exception{
+    private JSONObject metadata()throws Exception{
         HttpsURLConnection c=connection(API,false);
         try(InputStream in=c.getInputStream();ByteArrayOutputStream out=new ByteArrayOutputStream()){
             byte[] buf=new byte[8192];int n;
@@ -122,7 +125,7 @@ final class Updater {
             return new JSONObject(out.toString("UTF-8"));
         }finally{c.disconnect();}
     }
-    private static HttpsURLConnection connection(String address,boolean download)throws Exception{
+    private HttpsURLConnection connection(String address,boolean download)throws Exception{
         URL url=new URL(address);
         for(int redirect=0;redirect<=5;redirect++){
             String host=url.getHost();
@@ -130,7 +133,7 @@ final class Updater {
                     ||"objects.githubusercontent.com".equals(host)||"github-releases.githubusercontent.com".equals(host)):
                     "api.github.com".equals(host);
             if(!"https".equals(url.getProtocol())||!allowed||url.getUserInfo()!=null||(url.getPort()!=-1&&url.getPort()!=443))throw new IOException("Unexpected URL");
-            HttpsURLConnection c=(HttpsURLConnection)url.openConnection();
+            HttpsURLConnection c=openUpdateConnection(url);
             c.setInstanceFollowRedirects(false);c.setConnectTimeout(10000);c.setReadTimeout(15000);
             c.setRequestProperty("User-Agent","SpotifyPlus-TV-update");
             if(!download)c.setRequestProperty("Accept","application/vnd.github+json");
@@ -141,6 +144,20 @@ final class Updater {
             url=new URL(url,next);
         }
         throw new IOException("Too many redirects");
+    }
+    // Update traffic must remain reachable even while local DNS is restarting.
+    private HttpsURLConnection openUpdateConnection(URL url)throws IOException{
+        ConnectivityManager cm=(ConnectivityManager)home.getSystemService(Context.CONNECTIVITY_SERVICE);
+        if(cm!=null){
+            for(Network network:cm.getAllNetworks()){
+                NetworkCapabilities cap=cm.getNetworkCapabilities(network);
+                if(cap!=null&&cap.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                        &&cap.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
+                        &&cap.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED))
+                    return (HttpsURLConnection)network.openConnection(url);
+            }
+        }
+        return (HttpsURLConnection)url.openConnection();
     }
     private static String digest(File f)throws Exception{
         MessageDigest sha=MessageDigest.getInstance("SHA-256");

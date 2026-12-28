@@ -12,6 +12,12 @@ class UpdateContract(unittest.TestCase):
         self.assertIn("updates.check(false)",home)
         self.assertIn("if(candidate==null)check(true)",(ROOT/"Updater.java").read_text())
         self.assertIn("if(!updateCleared||!Filter.running",home)
+    def test_update_uses_physical_network_when_available(self):
+        updater=(ROOT/'Updater.java').read_text()
+        self.assertIn("openUpdateConnection(url)",updater)
+        self.assertIn("NET_CAPABILITY_NOT_VPN",updater)
+        self.assertIn("NET_CAPABILITY_VALIDATED",updater)
+        self.assertIn("network.openConnection(url)",updater)
     def test_update_installer_uses_private_uri(self):
         patch=(ROOT/'patch.py').read_text()
         self.assertIn("REQUEST_INSTALL_PACKAGES",patch)

@@ -168,11 +168,22 @@ jobs:
           tap "retry"
           tap "ok"
           waitlog "Starting player after update and DNS gates"
-          sleep 8
-          adb shell dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity' | grep -F "$player"
+          # Phone AVD closes the stock TV activity on both baseline and new build.
+          # Verify the actual launch and attachment rather than claiming playback.
+          for attempt in {1..12}; do
+            if adb logcat -d -s SPTV | grep -q 'Activity extension attached'; then break; fi
+            sleep 1
+          done
+          adb logcat -d -s SPTV | grep 'Activity extension attached'
+          adb logcat -d -s ActivityTaskManager | grep -F "$player" | grep START
+          # Repeat the required online check while DNS is active, without turning it off.
+          adb logcat -c
+          adb shell am start -W -n "$home"
+          waitlog "Mandatory startup check passed"
+          waitlog "Starting player after update and DNS gates"
           adb shell dumpsys activity services "$app" | grep 'ServiceRecord.*Filter'
           adb shell dumpsys connectivity | grep -qE 'NetworkAgentInfo.*type: VPN.*CONNECTED/CONNECTED.*10\.111\.0\.2'
-          echo "Signed 1.3.3 -> 1.3.4 upgrade, required update check, DNS cancellation/retry, and automatic player launch passed"
+          echo "Signed 1.3.3 -> 1.3.4 upgrade, required update check, DNS cancellation/retry, and automatic player launch/extension attachment passed (phone AVD; no playback claim)"
           sleep 30
           bootid=$(adb shell cat /proc/sys/kernel/random/boot_id)
           timeout 30 adb shell svc power reboot || true
