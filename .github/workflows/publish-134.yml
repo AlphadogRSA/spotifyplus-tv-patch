@@ -1,0 +1,55 @@
+name: Publish verified Spotify+ 1.3.4
+on:
+  push:
+    branches: [publish/native-134]
+    paths: ['.github/workflows/publish-134.yml']
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Verify candidate and publish production release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          run=52310450052
+          tested=c3175f0834ffb5fa94539f019f55175de93c09a1
+          source=393087e6befebdff4a5588d2ff9616e4ff7fee97
+          test "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" --jq .head_sha)" = "$tested"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" --jq .conclusion)" = success
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/jobs" --jq '.jobs | all(.conclusion=="success")' | grep -Fx true
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$source"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)" = v1.3.3
+          gh run download "$run" -R "$GITHUB_REPOSITORY" -n SpotifyPlus-134-tested
+          echo "610875cf0fe21f8913ca365377905643bbf7ffe0936ae8d9ec97880809d9c100  SpotifyPlus-TV.apk" | sha256sum --check
+          sha256sum --check SHA256SUMS.txt
+          test "$(wc -c < SpotifyPlus-TV.apk)" = 6200722
+          apksigner="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -1)"
+          "$apksigner" verify --print-certs SpotifyPlus-TV.apk | grep -F "Signer #1 certificate SHA-256 digest: fd2f78509adeff971fbf8891bf4d5501d27fec1ce7575b342d0ad380ed2d92ca"
+          aapt="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)"
+          "$aapt" dump badging SpotifyPlus-TV.apk | grep -F "package: name='za.co.alphadogrsa.spotifyplus' versionCode='2340207' versionName='1.3.4'"
+          cat > release-notes.md <<'EOF'
+          ## What’s new
+          - Additional options integrated into Spotify’s familiar TV Settings.
+          - Required startup update check with the AlphaDog RSA logo.
+          - The player opens automatically after setup.
+          - Equaliser removed; appearance and sleep timer retained.
+          - Improved update connection recovery.
+          
+          **Permanent Downloader code: 2834429.** Existing 1.3.3 users can update without uninstalling.
+          
+          Android TV 9+ with 32-bit ARM application support. Android may request DNS/VPN and installation permission. Automated tests passed; real-device playback should be confirmed on your TV.
+          
+          [Download instructions](https://github.com/AlphadogRSA/spotifyplus-tv-patch#readme)
+          EOF
+          gh release create v1.3.4 SpotifyPlus-TV.apk SHA256SUMS.txt -R "$GITHUB_REPOSITORY" --target "$source" --title "Spotify+ 1.3.4" --notes-file release-notes.md --draft
+          id=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" | jq -sr --arg sha "$source" '[.[][]|select(.tag_name=="v1.3.4" and .draft==true and .target_commitish==$sha)] | if length==1 then .[0].id else error("Draft not unique") end')
+          gh api "repos/$GITHUB_REPOSITORY/releases/$id" --jq '.assets[] | select(.name=="SpotifyPlus-TV.apk") | [.size,.digest] | @tsv' | grep -F $'6200722\tsha256:610875cf0fe21f8913ca365377905643bbf7ffe0936ae8d9ec97880809d9c100'
+          gh api "repos/$GITHUB_REPOSITORY/releases/$id" --method PATCH -F draft=false -F prerelease=false -f make_latest=true --jq '{tag_name,draft,prerelease,html_url}'
+          gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name | grep -Fx v1.3.4
+          gh release download v1.3.4 -R "$GITHUB_REPOSITORY" -p SpotifyPlus-TV.apk -O downloaded.apk
+          echo "610875cf0fe21f8913ca365377905643bbf7ffe0936ae8d9ec97880809d9c100  downloaded.apk" | sha256sum --check
