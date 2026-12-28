@@ -66,7 +66,7 @@ public class Home extends Activity {
         enable=action("Retry DNS setup",this::requestVpn);
         disable=action("Stop filtering and exit",()->{
             Boot.save(this,false);
-            stopService(new Intent(this,Filter.class));
+            Filter.stop(this);
             finish();
         });
         action("Spotify+ ad controls",()->info("Spotify+ settings","Open Settings → Spotify+ TV → Mute detected ads. Hush helper setup is unavailable in this build."));

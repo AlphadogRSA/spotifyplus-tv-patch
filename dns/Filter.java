@@ -12,6 +12,7 @@ import java.util.concurrent.*;
 import javax.net.ssl.HttpsURLConnection;
 
 public final class Filter extends VpnService {
+    private static volatile Filter instance;
     static volatile boolean running;
     static volatile String state="Starting";
     private volatile boolean closed;
@@ -22,7 +23,16 @@ public final class Filter extends VpnService {
     private long firstFailure;
     private FileOutputStream output;
 
+    @Override public void onCreate(){super.onCreate();instance=this;}
+    // Android binds to a running VPN; stopService alone can leave it alive until the TUN closes.
+    static void stop(android.content.Context c){
+        Filter service=instance;
+        if(service!=null)service.stopFiltering();
+        else c.stopService(new Intent(c,Filter.class));
+    }
+    private void stopFiltering(){closeTransport();stopSelf();}
     @Override public int onStartCommand(Intent i,int flags,int id){
+        if(closed){stopSelf();return START_NOT_STICKY;}
         if(running)return START_STICKY;
         try{
             NotificationManager nm=getSystemService(NotificationManager.class);
@@ -41,7 +51,7 @@ public final class Filter extends VpnService {
             state="VPN active • Waiting for DNS";running=true;
             new Thread(()->pump(input),"DNS reader").start();
             return START_STICKY;
-        }catch(Exception failure){android.util.Log.e("DeckBoot","VPN unavailable",failure);stopSelf();return START_NOT_STICKY;}
+        }catch(Exception failure){android.util.Log.e("DeckBoot","VPN unavailable",failure);stopFiltering();return START_NOT_STICKY;}
     }
     private void pump(FileInputStream input){
         try{
@@ -53,7 +63,7 @@ public final class Filter extends VpnService {
                 byte[] q=Arrays.copyOf(buf,n);
                 workers.execute(()->resolve(q));
             }
-        }catch(IOException ignored){}finally{if(!closed)stopSelf();}
+        }catch(IOException ignored){}finally{if(!closed)main.post(this::stopFiltering);}
     }
     private Network upstream(){
         ConnectivityManager cm=getSystemService(ConnectivityManager.class);
@@ -99,16 +109,29 @@ public final class Filter extends VpnService {
             final long start=firstFailure;
             main.postDelayed(()->{
                 synchronized(Filter.this){
-                    if(!closed&&firstFailure==start&&upstream()!=null)stopSelf();
+                    if(!closed&&firstFailure==start&&upstream()!=null)stopFiltering();
                     else if(firstFailure==start)firstFailure=0;
                 }
             },30000);
         }
     }
-    @Override public void onRevoke(){android.util.Log.i("DeckBoot","revoked");Boot.save(this,false);stopSelf();}
-    @Override public void onDestroy(){
-        closed=true;running=false;main.removeCallbacksAndMessages(null);workers.shutdownNow();
+    @Override public void onRevoke(){
+        android.util.Log.i("DeckBoot","revoked");
+        Boot.save(this,false);
+        main.post(this::stopFiltering);
+    }
+    private void closeTransport(){
+        if(closed)return;
+        closed=true;running=false;
+        android.util.Log.i("DeckBoot","closing DNS transport");
+        main.removeCallbacksAndMessages(null);workers.shutdownNow();
         try{if(tun!=null)tun.close();}catch(IOException ignored){}
-        stopForeground(true);super.onDestroy();
+        tun=null;
+        stopForeground(true);
+    }
+    @Override public void onDestroy(){
+        closeTransport();
+        if(instance==this)instance=null;
+        super.onDestroy();
     }
 }
