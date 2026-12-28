@@ -7,6 +7,7 @@
 **[Latest release: Spotify+ 1.3.3](https://github.com/AlphadogRSA/spotifyplus-tv-patch/releases/latest)** · Released 28 December 2026
 
 - [Android TV APK — permanent Latest download](https://github.com/AlphadogRSA/spotifyplus-tv-patch/releases/latest/download/SpotifyPlus-TV.apk)
+- **Downloader code: `2834429`** ([short link](https://aftv.news/2834429)); this targets the permanent Latest APK, not a version-specific file.
 - [SHA-256 checksums for 1.3.3](https://github.com/AlphadogRSA/spotifyplus-tv-patch/releases/download/v1.3.3/SHA256SUMS.txt)
 
 ### Permanent update channel
