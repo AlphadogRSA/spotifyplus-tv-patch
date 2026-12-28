@@ -30,7 +30,7 @@ public final class Filter extends VpnService {
             PendingIntent ui=PendingIntent.getActivity(this,0,new Intent(this,Home.class),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
             startForeground(405,new Notification.Builder(this,"filter")
                 .setSmallIcon(android.R.drawable.ic_lock_lock).setContentTitle("Spotify+ • DNS filtering")
-                .setContentText("Open to turn off AdGuard and auto-start").setOngoing(true).setContentIntent(ui).build());
+                .setContentText("Open Spotify+ to manage DNS filtering").setOngoing(true).setContentIntent(ui).build());
             if(!Boot.enabled(this)||Boot.busy(this)||prepare(this)!=null)throw new IllegalStateException();
             tun=new Builder().setSession("Spotify+ • AdGuard DNS").setMtu(4096)
                 .addAddress("10.111.0.1",32).addDnsServer("10.111.0.2").addRoute("10.111.0.2",32)
@@ -105,7 +105,7 @@ public final class Filter extends VpnService {
             },30000);
         }
     }
-    @Override public void onRevoke(){android.util.Log.i("DeckBoot","revoked");stopSelf();}
+    @Override public void onRevoke(){android.util.Log.i("DeckBoot","revoked");Boot.save(this,false);stopSelf();}
     @Override public void onDestroy(){
         closed=true;running=false;main.removeCallbacksAndMessages(null);workers.shutdownNow();
         try{if(tun!=null)tun.close();}catch(IOException ignored){}

@@ -1,7 +1,7 @@
-name: Spotify+ TV DNS
+name: Spotify+ build and DNS verification
 on:
   push:
-    branches: [main]
+    branches: [main, feat/auto-dns-1322]
     paths: ['dns/**', '.github/workflows/dns.yml']
   workflow_dispatch:
 permissions:
@@ -20,13 +20,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
       - uses: actions/upload-artifact@v4
-        if: hashFiles('out/SpotifyPlus-VPN-TV.apk') != ''
+        if: hashFiles('out/SpotifyPlus-TV.apk') != ''
         with:
-          name: SpotifyPlus-VPN-TV
+          name: SpotifyPlus-TV
           path: out/
+          retention-days: 2
   reboot:
     needs: build
-    if: startsWith(github.event.head_commit.message, 'Release Spotify+ TV DNS 1.3.2.1')
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
@@ -36,7 +36,7 @@ jobs:
           java-version: '17'
       - uses: actions/download-artifact@v4
         with:
-          name: SpotifyPlus-VPN-TV
+          name: SpotifyPlus-TV
       - env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -65,7 +65,7 @@ jobs:
           ready
           adb shell getprop ro.product.cpu.abilist
           adb shell wm density 200
-          timeout 35 adb install -t SpotifyPlus-VPN-TV.apk
+          timeout 35 adb install -t SpotifyPlus-TV.apk
           app=za.co.alphadogrsa.spotifyvpn
           adb shell am start -W -n "$app/.Home"
           sleep 4
@@ -82,8 +82,20 @@ jobs:
           PY
             sleep 2
           }
-          tap "enable ad blocker"
-          tap "continue"
+          # The system permission dialogue must appear without tapping an app enable button.
+          tap "cancel"
+          function gate(){
+            adb shell uiautomator dump /sdcard/ui.xml
+            adb exec-out cat /sdcard/ui.xml >/tmp/ui.xml
+            python3 - "$1" <<'PY'
+          import sys,xml.etree.ElementTree as E
+          nodes=list(E.parse('/tmp/ui.xml').iter('node'))
+          node=next(n for n in nodes if n.get('text')=='Continue to Spotify+')
+          assert node.get('enabled') == sys.argv[1], node.attrib
+          PY
+          }
+          gate false
+          tap "retry dns setup"
           tap "ok"
           function check(){
             adb shell dumpsys activity services "$app" | grep -E 'ServiceRecord.*\.Filter|isForeground=true'
@@ -92,6 +104,7 @@ jobs:
           }
           bootid=$(adb shell cat /proc/sys/kernel/random/boot_id)
           check
+          gate true
           adb shell appops get "$app" ACTIVATE_VPN
           # Android persists newly confirmed app operations asynchronously.
           sleep 30
@@ -108,20 +121,13 @@ jobs:
           adb logcat -d | grep -E 'DeckBoot|spotifyvpn|VpnService' | tail -35 || true
           adb shell appops get "$app" ACTIVATE_VPN || true
           check
-          echo "VPN route verified before and after reboot"
-  release:
-    needs: reboot
-    if: github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'Release Spotify+ TV DNS 1.3.2.1')
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: SpotifyPlus-VPN-TV
-      - run: gh release edit vpn-v1.3.2.0 --repo "$GITHUB_REPOSITORY" --title "Withdrawn - startup failure in 1.3.2.0" --notes "Do not install this preview. A manifest issue prevents launch. Use VPN 1.3.2.1 instead."
-        env:
-          GH_TOKEN: ${{ github.token }}
-      - run: gh release create --prerelease vpn-v1.3.2.1 --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Spotify+ TV DNS 1.3.2.1" --notes-file Notes.md SpotifyPlus-VPN-TV.apk SHA256SUMS.txt
-        env:
-          GH_TOKEN: ${{ github.token }}
+          echo "DNS permission prompted automatically, denial blocks playback, approval enables playback, and route restored before opening app"
+          adb shell am start -W -n "$app/.Home"
+          sleep 3
+          gate true
+          tap "stop filtering and exit"
+          sleep 3
+          if adb shell dumpsys connectivity | grep -q '10.111.0.2'; then
+            echo "DNS route still active after explicit stop" >&2
+            exit 1
+          fi
