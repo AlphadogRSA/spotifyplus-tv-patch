@@ -1,0 +1,48 @@
+name: Publish tested Spotify+ 1.3.3
+on:
+  push:
+    branches: [publish/spotifyplus-133]
+    paths: ['.github/workflows/publish-133.yml']
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TESTED: d357a8d42f6a176c54d492b1292a75f33e4ae3a8
+      APK_SHA: 01e4666e85db17b3e08fd815ea202b572f33873bacb08d4a7de60e39ebde44c9
+      CERT_SHA: fd2f78509adeff971fbf8891bf4d5501d27fec1ce7575b342d0ad380ed2d92ca
+    steps:
+      - name: Verify tested run and publish the exact signed migration APK
+        run: |
+          set -euo pipefail
+          for run in 52299487866 52299487832; do
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" | jq -e --arg sha "$TESTED" '.head_sha==$sha and .conclusion=="success"'
+          done
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/18050353554" | jq -e --arg sha "$TESTED" '.workflow_run.head_sha==$sha and .name=="SpotifyPlus-TV-tested" and .expired==false'
+          gh api "repos/$GITHUB_REPOSITORY/releases/latest" | jq -e '.tag_name=="v1.3.2.2"'
+          gh run download 52299487866 -R "$GITHUB_REPOSITORY" -n SpotifyPlus-TV-tested -D verified
+          cd verified
+          sha256sum --check SHA256SUMS.txt
+          test "$(sha256sum SpotifyPlus-TV.apk | cut -d' ' -f1)" = "$APK_SHA"
+          test "$(stat -c %s SpotifyPlus-TV.apk)" = 6200702
+          export PATH="$ANDROID_HOME/build-tools/35.0.0:$PATH"
+          apksigner verify --print-certs SpotifyPlus-TV.apk | grep -Fx "Signer #1 certificate SHA-256 digest: $CERT_SHA"
+          aapt dump badging SpotifyPlus-TV.apk | grep "^package: name='za.co.alphadogrsa.spotifyplus'.*versionCode='2340205'.*versionName='1.3.3'"
+          cat > ReleaseNotes.md <<'EOF'
+          ## Spotify+ 1.3.3: permanent update channel
+          - This is the one-time migration to a separate application ID and retained release-signing key. Existing Spotify+ installations and their data are preserved; sign in again in the new app. Stop the old app's DNS filtering before using the new build, because Android allows one active VPN.
+          - Spotify+ checks GitHub Latest for updates at launch. Select an available update to download, validate its size and SHA-256, check package, version and signing certificate, then open Android's installer. Android requires one-time install-from-this-source permission and explicit installation approval. Offline checking does not block normal use.
+          - DNS setup automatically prompts for permission on first launch; filtering starts after reboot and stops safely when requested, as before. DNS filtering does not guarantee blocking in-stream ads.
+          - Keep the permanent APK URL for all future production updates: https://github.com/AlphadogRSA/spotifyplus-tv-patch/releases/latest/download/SpotifyPlus-TV.apk
+          - Android TV 9+, 32-bit ARM support. The emulator verified consent, reboot, previous installation coexistence, same-certificate in-place upgrade, retained DNS permission and safe stop. Actual TV playback/account sign-in and an end-to-end live download of a future public release remain untested.
+          - Existing theme, EQ and sleep features are retained; Hush and external media browsing are unavailable in this DNS-enabled build.
+          EOF
+          gh release create v1.3.3 SpotifyPlus-TV.apk SHA256SUMS.txt -R "$GITHUB_REPOSITORY" --target "$TESTED" --title "Spotify+ 1.3.3" --notes-file ReleaseNotes.md --draft
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/v1.3.3" | jq -e --arg hash "sha256:$APK_SHA" '.draft==true and any(.assets[]; .name=="SpotifyPlus-TV.apk" and .size==6200702 and .digest==$hash)'
+          gh release edit v1.3.3 -R "$GITHUB_REPOSITORY" --draft=false --prerelease=false --latest=true
+          gh api "repos/$GITHUB_REPOSITORY/releases/latest" | jq -e --arg hash "sha256:$APK_SHA" '.tag_name=="v1.3.3" and .draft==false and .prerelease==false and any(.assets[]; .name=="SpotifyPlus-TV.apk" and .digest==$hash)'
+          gh release view v1.3.3 -R "$GITHUB_REPOSITORY" --json tagName,url,isDraft,isPrerelease
