@@ -128,8 +128,21 @@ jobs:
           sleep 3
           gate true
           tap "stop filtering and exit"
-          sleep 3
-          if adb shell dumpsys connectivity | grep -q '10.111.0.2'; then
-            echo "DNS route still active after explicit stop" >&2
+          # Check active service/current route, not historical connectivity logs.
+          for attempt in {1..12}; do
+            if ! adb shell dumpsys activity services "$app" | grep -q 'ServiceRecord.*\.Filter' &&
+               ! adb shell dumpsys connectivity | grep -qE 'NetworkAgentInfo.*type: VPN.*CONNECTED/CONNECTED.*10\.111\.0\.2'; then
+              echo "Explicit stop verified: no service and no connected DNS route"
+              break
+            fi
+            sleep 2
+          done
+          adb shell dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity' || true
+          adb shell dumpsys activity services "$app"
+          adb shell dumpsys connectivity | grep '10.111.0.2' || true
+          adb logcat -d | grep -E 'DeckBoot|spotifyvpn|VpnService' | tail -35 || true
+          if adb shell dumpsys activity services "$app" | grep -q 'ServiceRecord.*\.Filter' ||
+             adb shell dumpsys connectivity | grep -qE 'NetworkAgentInfo.*type: VPN.*CONNECTED/CONNECTED.*10\.111\.0\.2'; then
+            echo "DNS service or active route still present after explicit stop" >&2
             exit 1
           fi
