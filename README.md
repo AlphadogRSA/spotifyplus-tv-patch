@@ -33,7 +33,7 @@ This unofficial APK targets the inspected **ARMv7 Android TV** installation of S
 
 **TV verification:** installed as a same-key update with app data retained. Keyboard opening succeeded in three focused-Search trials at 3.12, 2.53 and 2.23 seconds, including ADB command and status-query overhead. These are device observations, not a controlled speed comparison or a claim that Android keyboard startup is instantaneous. Audio output, timer expiration and full Hush recovery still require separate playback testing. See [VERIFICATION.md](VERIFICATION.md).
 
-## Current features
+## Features in 1.3.0.9 (previous build)
 
 - Appearance: Spotify original, Aurora, Midnight, Ember, Ocean, Rose and Solar; artwork blur and cinematic motion.
 - Spotify-only graphic EQ: ten frequency controls, connected curve, hardware-band mapping, +/-6 dB EQ and 0-6 dB post-gain. Existing settings migrate once.
@@ -43,7 +43,7 @@ This unofficial APK targets the inspected **ARMv7 Android TV** installation of S
 
 Upgrade's promotional UI is excluded from navigation, direct activation and its upsell route. This changes the interface without changing account subscriptions or streaming entitlements.
 
-## Install or update from Windows
+## Install or update 1.3.0.9 from Windows
 
 1. Download and extract the entire Windows installer ZIP.
 2. Enable TV debugging and connect the PC and TV to the same network.
@@ -60,7 +60,7 @@ adb -s TV_IP:5555 shell am start -W -n com.spotify.tv.android/.SpotifyTVActivity
 
 After manual installation or a TV reboot, run `start-hush.ps1 -Serial TV_IP:5555 -Adb .\tools\platform-tools\adb.exe` from the extracted installer. Hush remains opt-in.
 
-## Build from source
+## Build 1.3.0.9 from source
 
 The rebuilt **single APK** is labeled `1.3.0.9`. It retains Android versionCode `2340200` from the inspected client. This is an extension version, not an upstream Spotify release. The build merges the inspected ARMv7/English/TV-density splits into one file; it is not an all-architecture universal package.
 
