@@ -1,0 +1,47 @@
+name: Publish Spotify+ 1.3.2.1 release metadata
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/promote-spotifyplus-1321.yml'
+permissions: {}
+jobs:
+  promote:
+    if: github.event.head_commit.message == 'release: mark Spotify+ 1.3.2.1 latest'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Promote the existing signed APK without modifying assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = AlphadogRSA/spotifyplus-tv-patch
+          repo="$GITHUB_REPOSITORY"
+          tag=vpn-v1.3.2.1
+          gh api "repos/$repo/releases/tags/$tag" > /tmp/before.json
+          jq -e '.id == 499826014 and .draft == false and .target_commitish == "a4b2a844d803f6073f7d1383285f39903a47f142" and any(.assets[]; .id == 953556305 and .digest == "sha256:2a2863a6154fd33d3239319c11131126c44f191221202065993a90e0fecb8095")' /tmp/before.json > /dev/null
+          cat > /tmp/notes.md <<'NOTES'
+          # Spotify+ 1.3.2.1
+
+          This Android TV update introduces optional DNS filtering with automatic startup after reboot.
+
+          - Android TV 9+ with 32-bit ARM support.
+          - Install the APK attached below, launch the updated app and select **Enable ad blocker**. Approve Android's one-time VPN permission prompt. No PC, root or ADB required for filtering.
+          - The background service starts after Android sends BOOT_COMPLETED. **Turn off filtering and auto-start** disables both. Force-stop, revoked permission, OEM battery controls or another VPN can prevent startup.
+          - Automatic startup was verified in an Android emulator. Physical TV sign-in, playback, filtering and reboot behaviour still need device testing.
+
+          **Installation compatibility:** This build uses a separate package (za.co.alphadogrsa.spotifyvpn) and signing key, so it installs alongside 1.3.0.9 rather than replacing it in place. A separate sign-in is required. If you used the old ADB version, restore its DNS settings there first. Keep [1.3.0.9](https://github.com/AlphadogRSA/spotifyplus-tv-patch/releases/tag/v1.3.0.9) if you need Hush or external media browsing, which are unavailable in this build. The installed app and APK filename may still show the older VPN label; the existing download URL is unchanged.
+
+          The DNS service uses Android's local VPN slot for standard system IPv4 UDP DNS requests and sends lookups to AdGuard's public filtering service via HTTPS. Audio and video stay on the normal connection. No query log is kept. Apps using their own DNS, strict Private DNS, TCP DNS and in-stream advertising may bypass filtering or fail. The service stops after sustained resolver errors on a validated connection. Disable filtering if connectivity breaks. This is not a privacy tunnel and it does not change Spotify subscriptions or entitlements.
+
+          Based on [Spotify+ 1.3.0.9 and its applicable licences](https://github.com/AlphadogRSA/spotifyplus-tv-patch/tree/v1.3.0.9). Unofficial Android TV extension.
+          NOTES
+          gh release edit "$tag" --repo "$repo" --verify-tag --title "Spotify+ 1.3.2.1" --notes-file /tmp/notes.md --prerelease=false --latest
+          gh api "repos/$repo/releases/latest" > /tmp/after.json
+          jq -e '.id == 499826014 and .name == "Spotify+ 1.3.2.1" and .prerelease == false' /tmp/after.json > /dev/null
+          diff <(jq -S '[.assets[] | {id,name,size,digest}] | sort_by(.id)' /tmp/before.json) <(jq -S '[.assets[] | {id,name,size,digest}] | sort_by(.id)' /tmp/after.json)
+          echo "Verified Spotify+ 1.3.2.1 as Latest; existing assets unchanged."
