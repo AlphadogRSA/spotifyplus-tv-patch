@@ -78,6 +78,8 @@ jobs:
           print([n.get('text') for n in nodes if n.get('text')])
           n=next(n for n in nodes if n.get('text','').lower().startswith(sys.argv[1]))
           x,y,X,Y=map(int,re.findall(r'\d+',n.get('bounds')))
+          print('Click', n.get('text'), n.get('bounds'), 'enabled=',n.get('enabled'))
+          assert n.get('enabled')=='true' and X>x and Y>y, n.attrib
           subprocess.check_call(['adb','shell','input','tap',str((x+X)//2),str((y+Y)//2)])
           PY
             sleep 2
@@ -99,8 +101,8 @@ jobs:
           tap "ok"
           function check(){
             adb shell dumpsys activity services "$app" | grep -E 'ServiceRecord.*\.Filter|isForeground=true'
-            adb shell dumpsys connectivity | grep '10.111.0.2' | head -c 800
-            adb shell dumpsys connectivity | grep -q '10.111.0.2'
+            adb shell dumpsys connectivity | grep -E 'NetworkAgentInfo.*type: VPN.*CONNECTED/CONNECTED.*10\.111\.0\.2' | head -c 800
+            adb shell dumpsys connectivity | grep -qE 'NetworkAgentInfo.*type: VPN.*CONNECTED/CONNECTED.*10\.111\.0\.2'
           }
           bootid=$(adb shell cat /proc/sys/kernel/random/boot_id)
           check
